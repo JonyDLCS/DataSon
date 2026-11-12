@@ -8,18 +8,29 @@ const ReactECharts = dynamic(() => import('echarts-for-react'), { ssr: false });
 
 type Props = {
   geographyCode: string | null;
+  geographyName?: string | null;
   indicator: string;
   choroplethValue?: number | null;
   unit?: string;
   rank?: number | null;
+  valueStatus?: string | null;
 };
+
+function statusLabel(status: string | null | undefined) {
+  if (!status || status === 'observed') return null;
+  if (status === 'estimated') return 'Demo estimate';
+  if (status === 'derived') return 'Derived';
+  return status;
+}
 
 export function MunicipalityPanel({
   geographyCode,
+  geographyName,
   indicator,
   choroplethValue,
   unit,
   rank,
+  valueStatus,
 }: Props) {
   const [series, setSeries] = useState<Array<{ period_start: string; value: number | null }>>([]);
 
@@ -69,7 +80,15 @@ export function MunicipalityPanel({
 
   return (
     <div className="rounded-lg border border-border bg-panel p-4">
-      <p className="text-xs uppercase tracking-wider text-[#8FA3BC]">Municipality {geographyCode}</p>
+      <p className="text-xs uppercase tracking-wider text-[#8FA3BC]">
+        {geographyName ?? geographyCode}
+      </p>
+      {geographyName ? (
+        <p className="font-mono text-[10px] text-[#6B7D96]">{geographyCode}</p>
+      ) : null}
+      {statusLabel(valueStatus) ? (
+        <p className="mt-1 text-[10px] text-amber">{statusLabel(valueStatus)}</p>
+      ) : null}
       <p className="font-mono text-2xl text-white">
         {choroplethValue?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? '—'}
         {unit ? <span className="ml-1 text-sm text-[#8FA3BC]">{unit}</span> : null}

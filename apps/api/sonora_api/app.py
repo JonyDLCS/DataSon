@@ -1,8 +1,9 @@
 from flask import Flask
 from flask_smorest import Api
+from sqlalchemy import text
 
 from sonora_api.config import Config
-from sonora_api.extensions import SessionLocal, cache
+from sonora_api.extensions import SessionLocal, cache, engine
 
 
 def create_app(config_class=Config) -> Flask:
@@ -21,6 +22,15 @@ def create_app(config_class=Config) -> Flask:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "service": "sonora-atlas-api"}
+        payload = {"status": "ok", "service": "sonora-atlas-api"}
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+                postgis = conn.execute(text("SELECT PostGIS_Version()")).scalar()
+            payload["database"] = "connected"
+            payload["postgis"] = postgis
+        except Exception as exc:
+            return {**payload, "status": "degraded", "database": str(exc)}, 503
+        return payload
 
     return app

@@ -2,8 +2,9 @@ from flask import jsonify, request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
-from sonora_api.extensions import SessionLocal, cache
+from sonora_api.extensions import SessionLocal
 from sonora_api.repositories import geographies as geo_repo
+from sonora_api.services.http_cache import cache_successful
 
 blp = Blueprint(
     "geographies",
@@ -12,9 +13,21 @@ blp = Blueprint(
 )
 
 
+@blp.route("/geographies")
+class GeographiesListView(MethodView):
+    def get(self):
+        geo_type = request.args.get("type", "municipality")
+        session = SessionLocal()
+        try:
+            items = geo_repo.list_geographies(session, geo_type)
+        finally:
+            session.close()
+        return items
+
+
 @blp.route("/geographies/boundaries")
 class BoundariesView(MethodView):
-    @cache.cached(timeout=3600, query_string=True)
+    @cache_successful(timeout=3600)
     def get(self):
         geo_type = request.args.get("type", "municipality")
         edition = request.args.get("edition", "2024")

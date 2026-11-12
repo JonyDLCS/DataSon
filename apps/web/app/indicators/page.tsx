@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { fetchJson, type IndicatorSummary } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 export default async function IndicatorsPage() {
   let indicators: IndicatorSummary[] = [];
   try {

@@ -8,10 +8,11 @@ function resolveApiUrl(path: string): string {
 }
 
 export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const isServer = typeof window === 'undefined';
   const res = await fetch(resolveApiUrl(path), {
     ...init,
     headers: { Accept: 'application/json', ...init?.headers },
-    next: { revalidate: 60 },
+    ...(isServer ? { next: { revalidate: 60 } } : {}),
   });
   if (!res.ok) {
     throw new Error(`API ${path} failed: ${res.status}`);
@@ -35,7 +36,7 @@ export type ChoroplethResponse = {
     status: string;
     rank: number | null;
   }>;
-  metadata: { provenance: Record<string, unknown> | null };
+  metadata: { provenance: Record<string, unknown> | null; status?: string };
 };
 
 export type IndicatorSummary = {
@@ -45,3 +46,5 @@ export type IndicatorSummary = {
   unit: string;
   available_periods: string[];
 };
+
+export type MunicipalityRef = { code: string; name: string };

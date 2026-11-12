@@ -1,6 +1,8 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { fetchJson } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 export default async function DatasetPage({
   params,
 }: {

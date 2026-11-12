@@ -18,7 +18,6 @@ def quantile_breaks(values: list[float], n_classes: int = 5) -> list[float]:
         breaks.append(sorted_vals[idx])
     if breaks[-1] != sorted_vals[-1]:
         breaks.append(sorted_vals[-1])
-    # Deduplicate while preserving order
     unique: list[float] = []
     for b in breaks:
         if not unique or b > unique[-1]:
@@ -26,11 +25,15 @@ def quantile_breaks(values: list[float], n_classes: int = 5) -> list[float]:
     return unique
 
 
-def rank_value(value: float | None, values: list[float], reverse: bool = False) -> int | None:
+def competition_ranks(values: list[float], reverse: bool = True) -> dict[float, int]:
+    """Competition ranking: tied values share the same rank."""
+    numeric = [v for v in values if v is not None]
+    ordered = sorted(set(numeric), reverse=reverse)
+    return {v: i + 1 for i, v in enumerate(ordered)}
+
+
+def rank_value(value: float | None, values: list[float], reverse: bool = True) -> int | None:
     if value is None:
         return None
-    ordered = sorted(values, reverse=reverse)
-    try:
-        return ordered.index(value) + 1
-    except ValueError:
-        return None
+    ranks = competition_ranks(values, reverse=reverse)
+    return ranks.get(value)

@@ -5,7 +5,9 @@ from typing import Any
 
 import requests
 
-INDICATORS_BASE = "https://www.inegi.org.mx/app/api/indicadores/desarrolladores/jsonxml/INDICATOR"
+INDICATORS_BASE = (
+    "https://www.inegi.org.mx/app/api/indicadores/desarrolladores/jsonxml/INDICATOR"
+)
 
 
 def fetch_indicator_series(
@@ -16,10 +18,16 @@ def fetch_indicator_series(
     """
     Fetch INEGI Banco de Indicadores series for one geographic area.
     area_code examples: national '00', state '26', municipality CVEGEO e.g. '26030'.
+    Geography is encoded in the path, not as a query parameter.
     """
     token = token or os.getenv("INEGI_TOKEN", "")
-    url = f"{INDICATORS_BASE}/{indicator_id}/es/0700/false/BISE/2.0/{token}?type=JSON"
-    resp = requests.get(url, params={"area": area_code}, timeout=60)
+    if not token:
+        return []
+    url = (
+        f"{INDICATORS_BASE}/{indicator_id}/es/{area_code}/false/BISE/2.0/{token}"
+        "?type=JSON"
+    )
+    resp = requests.get(url, timeout=60)
     resp.raise_for_status()
     payload = resp.json()
     series = []

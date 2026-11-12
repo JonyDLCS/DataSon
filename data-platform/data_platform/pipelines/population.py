@@ -48,7 +48,7 @@ def _load_population_rows() -> list[dict]:
     return rows
 
 
-def _try_inegi_override(code: str, year: int, token: str | None) -> int | None:
+def _try_inegi_observed(code: str, year: int, token: str | None) -> int | None:
     if not token:
         return None
     try:
@@ -75,15 +75,27 @@ def run() -> None:
     if not dataset:
         raise RuntimeError("Dataset inegi_population_census missing.")
     run_row = start_pipeline_run(session, "population", dataset.id)
+
+    import os
+
+    token = os.getenv("INEGI_TOKEN")
+    version_label = "inegi_api" if token else "demo_seed"
     version = ensure_dataset_version(
         session,
         "inegi_population_census",
-        "census_2000_2020",
+        version_label,
         str(SEED_CSV),
         None,
         geography_edition="2024",
     )
+    if version_label == "demo_seed" and dataset:
+        dataset.limitations = (
+            "Values in demo_seed are synthetic approximations, not INEGI census counts."
+        )
+        session.add(dataset)
+
     session.execute(delete(Observation).where(Observation.version_id == version.id))
+    session.flush()
 
     ind_total = session.scalar(select(Indicator).where(Indicator.code == "population_total"))
     ind_density = session.scalar(select(Indicator).where(Indicator.code == "population_density"))
@@ -92,24 +104,26 @@ def run() -> None:
         raise RuntimeError("Population indicators missing from catalog.")
 
     report = ValidationReport(dataset="inegi_population_census")
-    import os
-
-    token = os.getenv("INEGI_TOKEN")
 
     rows = _load_population_rows()
     report.rows_processed = len(rows)
 
     by_muni_year: dict[str, dict[int, int]] = {}
+    seen_total: set[tuple[int, int, int]] = set()
     for row in rows:
         code = str(row["cvegeo"]).zfill(5)
         year = int(row["year"])
         pop = row.get("population")
-        if pop is None:
-            override = _try_inegi_override(code, year, token)
-            pop = override
-        if pop is None:
+        obs_status = "estimated"
+
+        inegi_val = _try_inegi_observed(code, year, token)
+        if inegi_val is not None:
+            pop = inegi_val
+            obs_status = "observed"
+        elif pop is None:
             flag(report, "completeness", f"Missing population for {code} {year}")
             continue
+
         if int(pop) < 0:
             flag(report, "range", f"Negative population for {code}")
             continue
@@ -122,6 +136,12 @@ def run() -> None:
         if not geo:
             flag(report, "geographic", f"Unknown municipality code {code}")
             continue
+
+        dedupe_key = (ind_total.id, geo.id, year)
+        if dedupe_key in seen_total:
+            continue
+        seen_total.add(dedupe_key)
+
         by_muni_year.setdefault(code, {})[year] = int(pop)
 
         obs = Observation(
@@ -131,7 +151,7 @@ def run() -> None:
             period_start=date(year, 1, 1),
             period_end=date(year, 12, 31),
             value=float(pop),
-            status="observed",
+            status=obs_status,
             dimensions_key="",
         )
         session.add(obs)

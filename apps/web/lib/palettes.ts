@@ -7,6 +7,15 @@ export const PALETTES: Record<string, string[]> = {
   change_diverging: ['#E57373', '#E0E0E0', '#40D6AD'],
 };
 
+/** Index of the class bin for value given monotonic class breaks (length >= 2). */
+export function binIndex(value: number, breaks: number[]): number {
+  if (breaks.length < 2) return 0;
+  for (let i = breaks.length - 2; i >= 0; i--) {
+    if (value >= breaks[i]) return i;
+  }
+  return 0;
+}
+
 export function colorForValue(
   value: number | null | undefined,
   breaks: number[],
@@ -14,10 +23,6 @@ export function colorForValue(
 ): string {
   const colors = PALETTES[paletteKey] ?? PALETTES.population_density;
   if (value == null || breaks.length < 2) return '#26374B';
-  for (let i = breaks.length - 1; i >= 0; i--) {
-    if (value >= breaks[i]) {
-      return colors[Math.min(i, colors.length - 1)];
-    }
-  }
-  return colors[0];
+  const idx = binIndex(value, breaks);
+  return colors[Math.min(idx, colors.length - 1)];
 }

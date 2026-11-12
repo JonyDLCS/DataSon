@@ -126,10 +126,16 @@ def provenance_for_indicator(session: Session, indicator_code: str) -> dict | No
     if not row:
         return None
     dataset, version = row
+    data_quality = "inegi" if version.version == "inegi_api" else "demo_estimate"
+    if version.version not in ("demo_seed", "inegi_api"):
+        data_quality = "mixed"
+
     return {
         "dataset": dataset.code,
         "dataset_name": dataset.name,
         "version": version.version,
+        "data_quality": data_quality,
+        "limitations": dataset.limitations,
         "retrieved_at": version.retrieved_at.isoformat() if version.retrieved_at else None,
         "source_url": dataset.source_url,
     }

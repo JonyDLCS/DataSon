@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
 import { fetchJson } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 type DatasetRow = { code: string; name: string; domain: string; source_url?: string };
 
 export default async function CatalogPage() {

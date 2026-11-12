@@ -30,7 +30,7 @@ def run_pipeline(
     elif name == "agriculture":
         from data_platform.pipelines.agriculture import run as run_agriculture
 
-        run_agriculture()
+        run_agriculture(source_csv=source_path)
     elif name == "economy":
         from data_platform.pipelines.economy import run as run_economy
 

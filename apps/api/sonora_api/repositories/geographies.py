@@ -51,3 +51,12 @@ def boundaries_geojson(
 
 def get_geography(session: Session, code: str) -> Geography | None:
     return session.scalar(select(Geography).where(Geography.code == code))
+
+
+def list_geographies(session: Session, geography_type: str = "municipality") -> list[dict]:
+    rows = session.scalars(
+        select(Geography)
+        .where(Geography.geography_type == geography_type)
+        .order_by(Geography.name)
+    ).all()
+    return [{"code": g.code, "name": g.name, "geography_type": g.geography_type} for g in rows]

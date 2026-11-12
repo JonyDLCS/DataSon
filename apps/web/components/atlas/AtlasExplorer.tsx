@@ -11,6 +11,7 @@ import { TimeSlider } from '@/components/controls/TimeSlider';
 import { Legend } from '@/components/maps/Legend';
 import { MunicipalityPanel } from '@/components/panels/MunicipalityPanel';
 import { DataSourceBadge } from '@/components/panels/DataSourceBadge';
+import type { HoverInfo } from '@/components/maps/AtlasMap';
 
 const AtlasMap = dynamic(() => import('@/components/maps/AtlasMap').then((m) => m.AtlasMap), {
   ssr: false,
@@ -39,6 +40,7 @@ export function AtlasExplorer({
   const [choropleth, setChoropleth] = useState<ChoroplethResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<HoverInfo>(null);
 
   const selectedIndicator = useMemo(
     () => initialIndicators.find((i) => i.code === indicator),
@@ -84,7 +86,10 @@ export function AtlasExplorer({
         <header className="z-10 flex items-center justify-between border-b border-border bg-panel/80 px-4 py-3 backdrop-blur">
           <div>
             <h2 className="font-heading text-lg font-semibold">Atlas</h2>
-            <p className="text-xs text-[#8FA3BC]">Explore Sonora — 72 municipalities</p>
+            <p className="text-xs text-[#8FA3BC]">
+              Explore Sonora — 72 municipalities
+              {loading ? <span className="ml-2 text-cyan">Updating…</span> : null}
+            </p>
           </div>
           <DataSourceBadge provenance={choropleth?.metadata?.provenance ?? null} />
         </header>
@@ -95,7 +100,17 @@ export function AtlasExplorer({
               choropleth={choropleth}
               selectedCode={geo}
               onSelect={(code) => updateParams({ geo: code })}
+              onHover={setHoverInfo}
             />
+            {hoverInfo ? (
+              <div className="pointer-events-none absolute bottom-6 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-panel/95 px-3 py-2 text-xs shadow-lg">
+                <span className="font-medium text-white">{hoverInfo.name}</span>
+                <span className="ml-2 font-mono text-cyan">
+                  {hoverInfo.value?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? '—'}
+                  {hoverInfo.unit ? ` ${hoverInfo.unit}` : ''}
+                </span>
+              </div>
+            ) : null}
             <div className="pointer-events-none absolute left-4 top-4 z-10 flex w-72 flex-col gap-3">
               <div className="pointer-events-auto">
                 <IndicatorPicker
@@ -129,11 +144,6 @@ export function AtlasExplorer({
                 </div>
               ) : null}
             </div>
-            {loading ? (
-              <div className="absolute inset-0 z-20 flex items-center justify-center bg-obsidian/40 text-sm">
-                Updating map…
-              </div>
-            ) : null}
             {error ? (
               <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-md border border-amber/40 bg-panel px-3 py-2 text-xs text-amber">
                 {error} — start the API and load data pipelines.
@@ -143,10 +153,12 @@ export function AtlasExplorer({
           <aside className="w-80 shrink-0 border-l border-border bg-panel p-4">
             <MunicipalityPanel
               geographyCode={geo}
+              geographyName={selectedRow?.name}
               indicator={indicator}
               choroplethValue={selectedRow?.value}
               unit={choropleth?.indicator.unit}
               rank={selectedRow?.rank}
+              valueStatus={selectedRow?.status}
             />
           </aside>
         </div>

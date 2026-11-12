@@ -11,5 +11,7 @@ def client():
 
 def test_health(client):
     res = client.get("/health")
-    assert res.status_code == 200
-    assert res.get_json()["status"] == "ok"
+    assert res.status_code in (200, 503)
+    body = res.get_json()
+    assert body["service"] == "sonora-atlas-api"
+    assert "database" in body

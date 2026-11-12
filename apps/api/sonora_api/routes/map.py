@@ -2,16 +2,17 @@ from flask import request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
-from sonora_api.extensions import SessionLocal, cache
+from sonora_api.extensions import SessionLocal
 from sonora_api.repositories import observations as obs_repo
 from sonora_api.services.breaks import quantile_breaks, rank_value
+from sonora_api.services.http_cache import cache_successful
 
 blp = Blueprint("map", __name__, description="Map visualization data")
 
 
 @blp.route("/map/choropleth")
 class ChoroplethView(MethodView):
-    @cache.cached(timeout=300, query_string=True)
+    @cache_successful(timeout=300)
     def get(self):
         indicator = request.args.get("indicator")
         period = request.args.get("period")
