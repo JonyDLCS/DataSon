@@ -1,0 +1,40 @@
+[project]
+name = "sonora-atlas"
+version = "0.1.0"
+description = "SONORA ATLAS monorepo"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "atlas-db",
+  "data-platform",
+  "sonora-api",
+]
+
+[tool.uv.sources]
+atlas-db = { workspace = true }
+data-platform = { workspace = true }
+sonora-api = { workspace = true }
+
+[tool.uv.workspace]
+members = [
+  "database",
+  "apps/api",
+  "data-platform",
+]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.8.0",
+  "pytest>=8.0.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests", "data-platform/tests", "database/tests"]
+pythonpath = [".", "database", "apps/api", "data-platform"]

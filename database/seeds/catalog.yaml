@@ -1,0 +1,80 @@
+data_sources:
+  - code: inegi
+    name: Instituto Nacional de Estadística y Geografía
+    institution: INEGI
+    base_url: https://www.inegi.org.mx
+  - code: siap
+    name: SIAP — Agricultura
+    institution: SADER/DGSIAP
+    base_url: https://nube.agricultura.gob.mx
+  - code: conagua
+    name: CONAGUA
+    institution: CONAGUA
+    base_url: https://www.gob.mx/conagua
+
+datasets:
+  - code: inegi_marco_geoestadistico
+    source: inegi
+    name: Marco Geoestadístico municipal
+    domain: geography
+    description: Official municipal boundaries for Mexico
+    license: Open data INEGI
+    source_url: https://www.inegi.org.mx/app/biblioteca/ficha.html?upc=794551132173
+    coverage: Sonora municipalities
+    update_frequency: per_edition
+  - code: siap_production
+    source: siap
+    name: SIAP producción agrícola municipal
+    domain: agriculture
+    source_url: https://nube.agricultura.gob.mx/datosAbiertos/Agricola.php
+    coverage: Sonora municipalities
+    update_frequency: annual
+  - code: conagua_water
+    source: conagua
+    name: CONAGUA water and climate
+    domain: environment
+    source_url: https://www.gob.mx/conagua
+    coverage: Sonora
+    update_frequency: monthly
+  - code: inegi_population_census
+    source: inegi
+    name: Censo de Población y Vivienda — población total
+    domain: population
+    description: Total population by municipality at census years
+    license: Open data INEGI
+    source_url: https://www.inegi.org.mx/programas/ccpv/
+    coverage: Sonora municipalities
+    update_frequency: decennial
+    methodology: Residence-based enumeration
+    limitations: Municipal boundaries use 2024 edition areas for density on historical years
+
+indicators:
+  - code: population_total
+    name: Total population
+    domain: population
+    unit: people
+    value_type: count
+    geographic_resolution: municipality
+    palette_key: population_density
+    description: Total resident population
+    methodology: INEGI census
+  - code: population_density
+    name: Population density
+    domain: population
+    unit: people/km2
+    value_type: rate
+    geographic_resolution: municipality
+    palette_key: population_density
+    is_derived: true
+    derivation: population_total / area_km2 (Marco 2024 spheroidal area)
+    description: Residents per square kilometer
+  - code: population_growth_rate
+    name: Population growth rate (CAGR)
+    domain: population
+    unit: percent
+    value_type: rate
+    geographic_resolution: municipality
+    palette_key: change_diverging
+    is_derived: true
+    derivation: CAGR between consecutive census totals
+    description: Compound annual growth between censuses

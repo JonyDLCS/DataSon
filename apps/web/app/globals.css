@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --obsidian: #080d16;
+  --panel: #111b29;
+  --elevated: #192638;
+  --border: #26374b;
+  --primary-cyan: #39bdeb;
+  --electric-blue: #4779ff;
+  --mint: #40d6ad;
+  --amber: #e7ac53;
+  --background: var(--obsidian);
+  --foreground: #e8edf4;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+.maplibregl-popup-content {
+  background: var(--panel) !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+}

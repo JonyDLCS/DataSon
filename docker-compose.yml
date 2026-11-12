@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: sonora_atlas_db
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: atlas_dev
+      POSTGRES_DB: sonora_atlas
+    ports:
+      - "5432:5432"
+    volumes:
+      - sonora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d sonora_atlas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  martin:
+    image: ghcr.io/maplibre/martin:v0.14.2
+    container_name: sonora_atlas_martin
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://atlas:atlas_dev@db:5432/sonora_atlas
+    ports:
+      - "3001:3000"
+    profiles:
+      - tiles
+
+volumes:
+  sonora_pgdata:
