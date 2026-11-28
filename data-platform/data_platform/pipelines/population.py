@@ -27,24 +27,53 @@ SEED_CSV = (
 CENSUS_YEARS = (2000, 2010, 2020)
 
 
-def _load_population_rows() -> list[dict]:
-    if SEED_CSV.exists():
-        df = pl.read_csv(SEED_CSV)
-        return df.to_dicts()
+GEOJSON_PATH = (
+    Path(__file__).resolve().parents[3] / "data" / "raw" / "sonora_municipios.geojson"
+)
 
-    typer.echo(f"Seed file missing at {SEED_CSV}; synthesizing from municipality list.")
-    rows = []
-    for code, name in SONORA_MUNICIPALITIES:
-        base = 5000 + (int(code) % 97) * 1200
-        if code == "26030":
-            base = 855_563
-        if code == "26018":
-            base = 433_050
-        if code == "26043":
-            base = 264_675
-        for i, year in enumerate(CENSUS_YEARS):
-            growth = 1.0 + 0.018 * i
-            rows.append({"cvegeo": code, "year": year, "population": int(base * growth)})
+
+def _load_geojson_2020_populations() -> dict[str, int]:
+    """Official municipal totals embedded in INEGI Gaia MGEM GeoJSON."""
+    import json
+
+    if not GEOJSON_PATH.exists():
+        return {}
+    data = json.loads(GEOJSON_PATH.read_text(encoding="utf-8"))
+    out: dict[str, int] = {}
+    for feat in data.get("features", []):
+        props = feat.get("properties") or {}
+        code = str(props.get("cvegeo") or "").zfill(5)
+        raw = props.get("pob_total")
+        if code and raw not in (None, ""):
+            out[code] = int(float(raw))
+    return out
+
+
+def _load_population_rows() -> list[dict]:
+    geojson_2020 = _load_geojson_2020_populations()
+    if SEED_CSV.exists():
+        rows = pl.read_csv(SEED_CSV).to_dicts()
+    else:
+        typer.echo(f"Seed file missing at {SEED_CSV}; synthesizing from municipality list.")
+        rows = []
+        for code, _name in SONORA_MUNICIPALITIES:
+            base = 5000 + (int(code) % 97) * 1200
+            if code == "26030":
+                base = 855_563
+            if code == "26018":
+                base = 433_050
+            if code == "26043":
+                base = 264_675
+            for i, year in enumerate(CENSUS_YEARS):
+                growth = 1.0 + 0.018 * i
+                rows.append({"cvegeo": code, "year": year, "population": int(base * growth)})
+
+    # Prefer Gaia MGEM totals for 2020 when available (real census figures).
+    for row in rows:
+        code = str(row["cvegeo"]).zfill(5)
+        if int(row["year"]) == 2020 and code in geojson_2020:
+            row["population"] = geojson_2020[code]
+            row["source"] = "gaia_mgem"
     return rows
 
 
@@ -57,8 +86,13 @@ def _try_inegi_observed(code: str, year: int, token: str | None) -> int | None:
             period = str(item.get("period") or "")
             if period.startswith(str(year)):
                 val = item.get("value")
-                if val is not None:
-                    return int(float(val))
+                if val is None:
+                    continue
+                parsed = int(float(val))
+                # Guard against wrong indicator / geo encoding returning tiny junk.
+                if parsed < 50:
+                    return None
+                return parsed
     except Exception:
         return None
     return None
@@ -78,13 +112,17 @@ def run() -> None:
 
     import os
 
-    token = os.getenv("INEGI_TOKEN")
-    version_label = "inegi_api" if token else "demo_seed"
+    # Prefer Gaia MGEM embedded totals (fast, municipal). Per-muni Banco de
+    # Indicadores calls are optional and slow — only when ATLAS_FETCH_INEGI=1.
+    fetch_inegi = os.getenv("ATLAS_FETCH_INEGI", "").strip() in ("1", "true", "yes")
+    token = os.getenv("INEGI_TOKEN") if fetch_inegi else None
+    has_gaia = bool(_load_geojson_2020_populations())
+    version_label = "gaia_mgem" if has_gaia else ("inegi_api" if token else "demo_seed")
     version = ensure_dataset_version(
         session,
         "inegi_population_census",
         version_label,
-        str(SEED_CSV),
+        str(GEOJSON_PATH if has_gaia else SEED_CSV),
         None,
         geography_edition="2024",
     )
@@ -93,8 +131,18 @@ def run() -> None:
             "Values in demo_seed are synthetic approximations, not INEGI census counts."
         )
         session.add(dataset)
+    elif version_label == "gaia_mgem" and dataset:
+        dataset.limitations = (
+            "2020 totals from INEGI Gaia MGEM GeoJSON (pob_total). "
+            "Earlier census years may be seed estimates until series are ingested."
+        )
+        session.add(dataset)
 
-    session.execute(delete(Observation).where(Observation.version_id == version.id))
+    # Drop prior population loads so bad API spikes do not linger in the MV.
+    for ind_code in ("population_total", "population_density", "population_growth_rate"):
+        ind = session.scalar(select(Indicator).where(Indicator.code == ind_code))
+        if ind:
+            session.execute(delete(Observation).where(Observation.indicator_id == ind.id))
     session.flush()
 
     ind_total = session.scalar(select(Indicator).where(Indicator.code == "population_total"))
@@ -115,6 +163,8 @@ def run() -> None:
         year = int(row["year"])
         pop = row.get("population")
         obs_status = "estimated"
+        if row.get("source") == "gaia_mgem":
+            obs_status = "observed"
 
         inegi_val = _try_inegi_observed(code, year, token)
         if inegi_val is not None:

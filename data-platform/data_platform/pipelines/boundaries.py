@@ -127,19 +127,21 @@ def _load_municipalities(source_path: Path | None) -> gpd.GeoDataFrame:
 
 
 def _normalize_columns(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    code_col = next(
-        (c for c in gdf.columns if c.upper() in ("CVEGEO", "CVE_MUN", "CVE_MPIO")),
-        None,
-    )
-    name_col = next(
-        (c for c in gdf.columns if c.upper() in ("NOMGEO", "NOM_MUN", "NOM_MPIO")),
-        None,
-    )
-    if code_col:
-        gdf["CVEGEO"] = gdf[code_col].astype(str).str.zfill(5)
+    # Prefer full CVEGEO (5 digits) over CVE_MUN (3 digits).
+    cols_upper = {c.upper(): c for c in gdf.columns}
+    code_col = cols_upper.get("CVEGEO") or cols_upper.get("CVE_MUN") or cols_upper.get("CVE_MPIO")
+    name_col = cols_upper.get("NOMGEO") or cols_upper.get("NOM_MUN") or cols_upper.get("NOM_MPIO")
+    if not code_col:
+        raise RuntimeError(f"No municipality code column in {list(gdf.columns)}")
+    gdf["CVEGEO"] = gdf[code_col].astype(str).str.zfill(5)
+    # If only 3-digit mun codes, prefix Sonora state.
+    if gdf["CVEGEO"].str.len().max() == 3:
+        gdf["CVEGEO"] = "26" + gdf["CVEGEO"].str.zfill(3)
     if name_col:
         gdf["NOMGEO"] = gdf[name_col]
-    if gdf.crs and gdf.crs.to_epsg() != 4326:
+    if gdf.crs is None:
+        gdf = gdf.set_crs(4326)
+    elif gdf.crs.to_epsg() != 4326:
         gdf = gdf.to_crs(4326)
     gdf["geometry"] = gdf.geometry.make_valid()
     return gdf

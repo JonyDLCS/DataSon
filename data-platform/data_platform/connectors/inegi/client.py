@@ -43,5 +43,5 @@ def fetch_indicator_series(
     return series
 
 
-# Censo población total municipal — indicator used in demos; verify via API spike.
-POPULATION_INDICATOR_ID = "1002000004"
+# Población total (BISE) — confirmed via Banco de Indicadores / query builder.
+POPULATION_INDICATOR_ID = "1002000001"

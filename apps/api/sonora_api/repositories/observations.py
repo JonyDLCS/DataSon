@@ -126,8 +126,11 @@ def provenance_for_indicator(session: Session, indicator_code: str) -> dict | No
     if not row:
         return None
     dataset, version = row
-    data_quality = "inegi" if version.version == "inegi_api" else "demo_estimate"
-    if version.version not in ("demo_seed", "inegi_api"):
+    if version.version in ("inegi_api", "gaia_mgem"):
+        data_quality = "inegi"
+    elif version.version == "demo_seed":
+        data_quality = "demo_estimate"
+    else:
         data_quality = "mixed"
 
     return {

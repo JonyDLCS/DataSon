@@ -7,6 +7,12 @@ type Props = {
   paletteKey: string;
 };
 
+function formatBreak(n: number): string {
+  const abs = Math.abs(n);
+  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : abs >= 1 ? 2 : abs >= 0.01 ? 3 : 5;
+  return n.toLocaleString(undefined, { maximumFractionDigits: digits });
+}
+
 export function Legend({ title, unit, breaks, paletteKey }: Props) {
   const colors = PALETTES[paletteKey] ?? PALETTES.population_density;
   const pairs = breaks.slice(0, -1).map((b, i) => ({
@@ -24,8 +30,7 @@ export function Legend({ title, unit, breaks, paletteKey }: Props) {
           <li key={`${p.min}-${p.max}`} className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-sm" style={{ background: p.color }} />
             <span className="font-mono">
-              {p.min.toLocaleString(undefined, { maximumFractionDigits: 1 })} –{' '}
-              {p.max.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+              {formatBreak(p.min)} – {formatBreak(p.max)}
             </span>
           </li>
         ))}
