@@ -3,7 +3,7 @@
 1. Install **WSL2** (`wsl --install`) and reboot.
 2. Install **Docker Desktop** and enable WSL2 backend.
 3. Python 3.12 and `uv` are used via the repo virtualenv (`uv sync --all-packages`).
-4. Copy `.env.example` to `.env` and set `INEGI_TOKEN` if using live INEGI API pulls.
+4. Copy `.env.example` to `.env`. Optional: set `INEGI_TOKEN` from https://www.inegi.org.mx/servicios/api-indicadores/ for live census pulls.
 
 ```powershell
 docker compose up -d db

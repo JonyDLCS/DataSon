@@ -5,14 +5,22 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-app = typer.Typer(help="SONORA ATLAS data platform CLI")
+app = typer.Typer(
+    help="SONORA ATLAS data platform CLI",
+    no_args_is_help=True,
+)
+
+
+@app.callback()
+def main() -> None:
+    """Load and validate Sonora Atlas datasets."""
 
 
 @app.command("run")
 def run_pipeline(
-    name: str,
+    name: str = typer.Argument(..., help="Pipeline name (boundaries, population, seed-catalog, …)"),
     edition: str = typer.Option("2024", help="Geography edition"),
-    source_path: str | None = typer.Option(None, help="Local zip/shp path for boundaries"),
+    source_path: str | None = typer.Option(None, help="Local zip/shp/csv path"),
     use_demo: bool = typer.Option(False, help="Load demo grid municipalities (dev only)"),
 ) -> None:
     if name == "boundaries":

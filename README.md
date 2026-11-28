@@ -24,7 +24,9 @@ cp .env.example .env
 docker compose up -d db
 uv sync
 uv run alembic -c database/alembic.ini upgrade head
-uv run atlas-data run boundaries --edition 2024 --source-path ./data/raw/marco_2024.zip
+uv run atlas-data run seed-catalog
+uv run atlas-data run boundaries --use-demo
+# or real boundaries: uv run atlas-data run boundaries --source-path ./data/raw/marco_2024.zip
 uv run atlas-data run population
 ```
 
@@ -32,7 +34,7 @@ uv run atlas-data run population
 
 ```bash
 # Terminal 1 — API
-uv run flask --app apps.api.app:create_app run --port 5000 --debug
+uv run flask --app sonora_api.app:create_app run --port 5000 --debug
 
 # Terminal 2 — Web
 cd apps/web && npm install && npm run dev
