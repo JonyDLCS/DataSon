@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 def get_database_url() -> str:
     return os.getenv(
         "DATABASE_URL",
-        "postgresql://atlas:atlas_dev@localhost:5432/sonora_atlas",
+        "postgresql://atlas:atlas_dev@127.0.0.1:5432/sonora_atlas",
     )
 
 

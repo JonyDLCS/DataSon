@@ -27,13 +27,17 @@ class GeographiesListView(MethodView):
 
 @blp.route("/geographies/boundaries")
 class BoundariesView(MethodView):
-    @cache_successful(timeout=3600)
+    @cache_successful(timeout=60)
     def get(self):
         geo_type = request.args.get("type", "municipality")
         edition = request.args.get("edition", "2024")
+        # Optional: ?tolerance=0.0003 — lower = more detailed municipal borders
+        tolerance = request.args.get("tolerance", type=float) or 0.0003
         session = SessionLocal()
         try:
-            data = geo_repo.boundaries_geojson(session, geo_type, edition)
+            data = geo_repo.boundaries_geojson(
+                session, geo_type, edition, tolerance=tolerance
+            )
         finally:
             session.close()
         return jsonify(data)

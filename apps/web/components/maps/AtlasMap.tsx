@@ -85,13 +85,22 @@ export function AtlasMap({
   );
 
   const empty = boundaries.features.length === 0;
+  // Remount GeoJSON source when geometries change (demo grid → real polygons).
+  const boundariesKey = useMemo(() => {
+    const sample = boundaries.features.slice(0, 3).map((f) => {
+      const area = f.properties?.area_km2 ?? 0;
+      const code = f.properties?.code ?? '';
+      return `${code}:${area}`;
+    });
+    return `${boundaries.features.length}|${sample.join('|')}`;
+  }, [boundaries]);
 
   if (empty) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 bg-obsidian p-6 text-center text-sm text-[#8FA3BC]">
         <p>No municipal boundaries loaded.</p>
         <p className="font-mono text-xs text-[#6B7D96]">
-          Run: uv run atlas-data run boundaries --use-demo
+          Run: uv run atlas-data run boundaries --source-path data/raw/sonora_municipios.geojson
         </p>
       </div>
     );
@@ -106,7 +115,7 @@ export function AtlasMap({
       onClick={onClick}
       onMouseMove={handleHover}
     >
-      <Source id="municipalities" type="geojson" data={boundaries}>
+      <Source key={boundariesKey} id="municipalities" type="geojson" data={boundaries}>
         <Layer
           id="muni-fill"
           type="fill"

@@ -11,7 +11,7 @@ def boundaries_geojson(
     session: Session,
     geography_type: str = "municipality",
     edition: str = "2024",
-    tolerance: float = 0.002,
+    tolerance: float = 0.0003,
 ) -> dict:
     stmt = text(
         """

@@ -38,9 +38,23 @@ export function AtlasExplorer({
   const geo = searchParams.get('geo');
 
   const [choropleth, setChoropleth] = useState<ChoroplethResponse | null>(null);
+  const [boundaries, setBoundaries] =
+    useState<GeoJSON.FeatureCollection>(initialBoundaries);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo>(null);
+
+  // Always refresh municipal polygons on the client so we never keep a
+  // cached demo grid from an earlier SSR/API response.
+  useEffect(() => {
+    fetchJson<GeoJSON.FeatureCollection>(
+      '/geographies/boundaries?type=municipality&edition=2024'
+    )
+      .then((fc) => {
+        if (fc?.features?.length) setBoundaries(fc);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const selectedIndicator = useMemo(
     () => initialIndicators.find((i) => i.code === indicator),
@@ -96,7 +110,7 @@ export function AtlasExplorer({
         <div className="relative flex flex-1">
           <div className="relative min-w-0 flex-1">
             <AtlasMap
-              boundaries={initialBoundaries}
+              boundaries={boundaries}
               choropleth={choropleth}
               selectedCode={geo}
               onSelect={(code) => updateParams({ geo: code })}

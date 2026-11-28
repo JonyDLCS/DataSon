@@ -2,14 +2,16 @@ import { Suspense } from 'react';
 import { AtlasExplorer } from '@/components/atlas/AtlasExplorer';
 import type { IndicatorSummary } from '@/lib/api';
 
+export const dynamic = 'force-dynamic';
+
 async function getBootstrap() {
   const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
   try {
     const base = process.env.API_URL || 'http://127.0.0.1:5000';
     const [indicatorsRes, boundariesRes] = await Promise.all([
-      fetch(`${base}/api/v1/indicators`, { next: { revalidate: 300 } }),
+      fetch(`${base}/api/v1/indicators`, { cache: 'no-store' }),
       fetch(`${base}/api/v1/geographies/boundaries?type=municipality&edition=2024`, {
-        next: { revalidate: 3600 },
+        cache: 'no-store',
       }),
     ]);
     const indicators: IndicatorSummary[] = indicatorsRes.ok
