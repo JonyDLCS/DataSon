@@ -1,6 +1,11 @@
 'use client';
 
+import { useMemo, useState } from 'react';
+import { Command } from 'cmdk';
+import { ChevronDown } from 'lucide-react';
 import type { IndicatorSummary } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys, loadChoroplethSeries } from '@/lib/atlas-data';
 
 type Props = {
   indicators: IndicatorSummary[];
@@ -9,28 +14,72 @@ type Props = {
 };
 
 export function IndicatorPicker({ indicators, value, onChange }: Props) {
-  const domains = [...new Set(indicators.map((i) => i.domain))];
+  const [open, setOpen] = useState(false);
+  const qc = useQueryClient();
+  const selected = indicators.find((i) => i.code === value);
+  const domains = useMemo(() => [...new Set(indicators.map((i) => i.domain))], [indicators]);
+
+  const prefetch = (code: string) => {
+    void qc.prefetchQuery({
+      queryKey: queryKeys.series(code),
+      queryFn: () => loadChoroplethSeries(code),
+    });
+  };
 
   return (
-    <div className="rounded-lg border border-border bg-panel/95 p-3 backdrop-blur">
-      <label className="mb-1 block text-xs text-[#8FA3BC]">Indicator</label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md border border-border bg-elevated px-2 py-2 text-sm text-white"
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        onMouseEnter={() => prefetch(value)}
+        className="flex w-full items-center justify-between rounded-lg border border-border bg-panel/95 px-3 py-2.5 text-left text-sm backdrop-blur"
       >
-        {domains.map((domain) => (
-          <optgroup key={domain} label={domain}>
-            {indicators
-              .filter((i) => i.domain === domain)
-              .map((i) => (
-                <option key={i.code} value={i.code}>
-                  {i.name}
-                </option>
+        <div>
+          <p className="text-xs text-muted">Indicator</p>
+          <p className="font-medium text-white">{selected?.name ?? value}</p>
+          {selected ? (
+            <p className="text-[10px] text-muted-dim">
+              {selected.unit} · {selected.available_periods[0]}–
+              {selected.available_periods[selected.available_periods.length - 1]}
+            </p>
+          ) : null}
+        </div>
+        <ChevronDown className="h-4 w-4 text-muted" />
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-hidden rounded-lg border border-border bg-panel shadow-xl">
+          <Command>
+            <Command.Input
+              placeholder="Search indicators…"
+              className="w-full border-b border-border bg-elevated px-3 py-2 text-sm outline-none"
+            />
+            <Command.List className="max-h-56 overflow-y-auto p-1">
+              <Command.Empty className="px-2 py-2 text-xs text-muted">No match.</Command.Empty>
+              {domains.map((domain) => (
+                <Command.Group key={domain} heading={domain} className="px-1 text-[10px] uppercase text-muted-dim">
+                  {indicators
+                    .filter((i) => i.domain === domain)
+                    .map((ind) => (
+                      <Command.Item
+                        key={ind.code}
+                        value={`${ind.name} ${ind.code} ${ind.domain}`}
+                        onMouseEnter={() => prefetch(ind.code)}
+                        onSelect={() => {
+                          onChange(ind.code);
+                          setOpen(false);
+                        }}
+                        className="cursor-pointer rounded-md px-2 py-2 text-sm aria-selected:bg-elevated"
+                      >
+                        <span className="block font-medium">{ind.name}</span>
+                        <span className="text-[10px] text-muted">{ind.unit}</span>
+                      </Command.Item>
+                    ))}
+                </Command.Group>
               ))}
-          </optgroup>
-        ))}
-      </select>
+            </Command.List>
+          </Command>
+        </div>
+      ) : null}
     </div>
   );
 }

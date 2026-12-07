@@ -26,7 +26,8 @@ def boundaries_geojson(
                     'code', g.code,
                     'name', g.name,
                     'geography_type', g.geography_type,
-                    'area_km2', gv.area_km2
+                    'area_km2', gv.area_km2,
+                    'centroid', ST_AsGeoJSON(ST_PointOnSurface(gv.geom))::jsonb
                 ),
                 'geometry', ST_AsGeoJSON(
                     ST_SimplifyPreserveTopology(gv.geom, :tolerance)

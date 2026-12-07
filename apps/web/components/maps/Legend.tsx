@@ -1,4 +1,4 @@
-import { PALETTES } from '@/lib/palettes';
+import { paletteForClasses } from '@/lib/scales';
 
 type Props = {
   title: string;
@@ -14,7 +14,8 @@ function formatBreak(n: number): string {
 }
 
 export function Legend({ title, unit, breaks, paletteKey }: Props) {
-  const colors = PALETTES[paletteKey] ?? PALETTES.population_density;
+  const classCount = Math.max(1, breaks.length - 1);
+  const colors = paletteForClasses(paletteKey, classCount);
   const pairs = breaks.slice(0, -1).map((b, i) => ({
     min: b,
     max: breaks[i + 1],
@@ -24,7 +25,7 @@ export function Legend({ title, unit, breaks, paletteKey }: Props) {
   return (
     <div className="rounded-lg border border-border bg-panel/95 p-3 text-xs backdrop-blur">
       <p className="font-heading text-sm text-white">{title}</p>
-      <p className="mb-2 text-[#8FA3BC]">{unit}</p>
+      <p className="mb-2 text-muted">{unit}</p>
       <ul className="space-y-1">
         {pairs.map((p) => (
           <li key={`${p.min}-${p.max}`} className="flex items-center gap-2">

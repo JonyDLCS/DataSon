@@ -15,9 +15,10 @@ class IndicatorsListView(MethodView):
         session = SessionLocal()
         try:
             indicators = obs_repo.list_indicators(session, domain)
+            periods_map = obs_repo.periods_by_indicator(session)
             payload = []
             for ind in indicators:
-                periods = obs_repo.available_periods(session, ind.code)
+                periods = periods_map.get(ind.code, [])
                 payload.append(
                     {
                         "code": ind.code,

@@ -16,6 +16,24 @@ def list_indicators(session: Session, domain: str | None = None) -> list[Indicat
     return list(session.scalars(stmt).all())
 
 
+def periods_by_indicator(session: Session) -> dict[str, list[str]]:
+    """All distinct period years per indicator code (single query)."""
+    stmt = text(
+        """
+        SELECT i.code, to_char(mv.period_start, 'YYYY') AS yr
+        FROM mv_current_observations mv
+        INNER JOIN indicators i ON i.id = mv.indicator_id
+        WHERE mv.dimensions_key = ''
+        GROUP BY i.code, yr
+        ORDER BY i.code, yr
+        """
+    )
+    out: dict[str, list[str]] = {}
+    for code, yr in session.execute(stmt).all():
+        out.setdefault(code, []).append(yr)
+    return out
+
+
 def available_periods(session: Session, indicator_code: str) -> list[str]:
     stmt = (
         select(func.distinct(func.to_char(Observation.period_start, "YYYY")))
@@ -108,6 +126,39 @@ def time_series(
             "value": float(row[2]) if row[2] is not None else None,
             "status": row[3],
         }
+        for row in rows
+    ]
+
+
+def observations_all_periods(
+    session: Session,
+    indicator_code: str,
+    dimensions_key: str = "",
+    geo_type: str = "municipality",
+) -> list[tuple[str, str, str, float | None, str]]:
+    """code, name, period (YYYY), value, status for all periods."""
+    stmt = text(
+        """
+        SELECT g.code, g.name, to_char(mv.period_start, 'YYYY'), mv.value, mv.status
+        FROM mv_current_observations mv
+        INNER JOIN indicators i ON i.id = mv.indicator_id
+        INNER JOIN geographies g ON g.id = mv.geography_id
+        WHERE i.code = :indicator
+          AND mv.dimensions_key = :dimensions_key
+          AND g.geography_type = :geo_type
+        ORDER BY g.name, mv.period_start
+        """
+    )
+    rows = session.execute(
+        stmt,
+        {
+            "indicator": indicator_code,
+            "dimensions_key": dimensions_key,
+            "geo_type": geo_type,
+        },
+    ).all()
+    return [
+        (row[0], row[1], row[2], float(row[3]) if row[3] is not None else None, row[4])
         for row in rows
     ]
 

@@ -11,8 +11,20 @@
   --electric-blue: #4779ff;
   --mint: #40d6ad;
   --amber: #e7ac53;
+  --muted: #8fa3bc;
+  --muted-dim: #6b7d96;
   --background: var(--obsidian);
   --foreground: #e8edf4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 body {

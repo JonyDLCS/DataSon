@@ -1,3 +1,17 @@
+# Full stack: `docker compose up --build`, then open http://localhost:3000/atlas
+# Database only (for running the API and web on the host): `docker compose up -d db`
+
+x-api-image: &api-image
+  image: sonora-atlas-api
+  build:
+    context: .
+    dockerfile: infrastructure/docker/api.Dockerfile
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql://atlas:atlas_dev@db:5432/sonora_atlas
+  INEGI_TOKEN: ${INEGI_TOKEN:-}
+  SECRET_KEY: ${SECRET_KEY:-dev-secret}
+
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -15,6 +29,53 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Runs once per `up`: migrations, catalog, and data if the database is empty.
+  init:
+    <<: *api-image
+    command: ["python", "infrastructure/docker/bootstrap.py"]
+    environment: *api-env
+    volumes:
+      - ./data:/app/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *api-image
+    environment: *api-env
+    ports:
+      - "5000:5000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    image: sonora-atlas-web
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        API_URL: http://api:5000
+    environment:
+      API_URL: http://api:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
   martin:
     image: ghcr.io/maplibre/martin:v0.14.2

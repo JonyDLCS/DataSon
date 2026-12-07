@@ -8,6 +8,7 @@ dependencies = [
   "flask-smorest>=0.45.0",
   "marshmallow>=3.23.0",
   "flask-caching>=2.3.0",
+  "flask-compress>=1.15",
   "python-dotenv>=1.0.0",
 ]
 

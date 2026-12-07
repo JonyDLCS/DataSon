@@ -20,6 +20,26 @@ export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T>
   return res.json() as Promise<T>;
 }
 
+export type ChoroplethSeriesResponse = {
+  indicator: {
+    code: string;
+    name: string;
+    unit: string;
+    palette_key: string;
+  };
+  periods: string[];
+  class_breaks: number[];
+  geographies: Array<{
+    code: string;
+    name: string;
+    values: Record<
+      string,
+      { value: number | null; status: string; rank: number | null }
+    >;
+  }>;
+  metadata: { provenance: Record<string, unknown> | null; status?: string };
+};
+
 export type ChoroplethResponse = {
   indicator: {
     code: string;

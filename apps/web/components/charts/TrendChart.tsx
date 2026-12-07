@@ -1,16 +1,23 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-
-const ReactECharts = dynamic(() => import('echarts-for-react'), { ssr: false });
+import { EChart } from '@/components/charts/EChart';
 
 type Point = { label: string; value: number | null };
 
-export function TrendChart({ data, unit }: { data: Point[]; unit?: string }) {
+export function TrendChart({
+  data,
+  unit,
+  seriesLabel,
+}: {
+  data: Point[];
+  unit?: string;
+  seriesLabel?: string;
+}) {
   const option = {
     backgroundColor: 'transparent',
     grid: { left: 48, right: 16, top: 24, bottom: 32 },
     tooltip: { trigger: 'axis' },
+    legend: seriesLabel ? { textStyle: { color: '#8FA3BC' } } : undefined,
     xAxis: {
       type: 'category',
       data: data.map((d) => d.label),
@@ -24,6 +31,7 @@ export function TrendChart({ data, unit }: { data: Point[]; unit?: string }) {
     },
     series: [
       {
+        name: seriesLabel,
         type: 'line',
         data: data.map((d) => d.value),
         smooth: true,
@@ -31,5 +39,5 @@ export function TrendChart({ data, unit }: { data: Point[]; unit?: string }) {
       },
     ],
   };
-  return <ReactECharts option={option} style={{ height: 240, width: '100%' }} />;
+  return <EChart option={option} className="h-60" />;
 }

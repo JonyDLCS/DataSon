@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import request
 from flask.views import MethodView
 from flask_smorest import Blueprint
 
@@ -32,7 +32,8 @@ class BoundariesView(MethodView):
         geo_type = request.args.get("type", "municipality")
         edition = request.args.get("edition", "2024")
         # Optional: ?tolerance=0.0003 — lower = more detailed municipal borders
-        tolerance = request.args.get("tolerance", type=float) or 0.0003
+        raw_tol = request.args.get("tolerance", type=float) or 0.0003
+        tolerance = max(0.00005, min(0.01, raw_tol))
         session = SessionLocal()
         try:
             data = geo_repo.boundaries_geojson(
@@ -40,7 +41,7 @@ class BoundariesView(MethodView):
             )
         finally:
             session.close()
-        return jsonify(data)
+        return data
 
 
 @blp.route("/geographies/<code>")

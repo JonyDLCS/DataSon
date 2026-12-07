@@ -4,52 +4,30 @@ import type { IndicatorSummary } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
-async function getBootstrap() {
-  const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+async function getIndicators(): Promise<IndicatorSummary[]> {
   try {
     const base = process.env.API_URL || 'http://127.0.0.1:5000';
-    const [indicatorsRes, boundariesRes] = await Promise.all([
-      fetch(`${base}/api/v1/indicators`, { cache: 'no-store' }),
-      fetch(`${base}/api/v1/geographies/boundaries?type=municipality&edition=2024`, {
-        cache: 'no-store',
-      }),
-    ]);
-    const indicators: IndicatorSummary[] = indicatorsRes.ok
-      ? await indicatorsRes.json()
-      : [
-          {
-            code: 'population_density',
-            name: 'Population density',
-            domain: 'population',
-            unit: 'people/km2',
-            available_periods: ['2000', '2010', '2020'],
-          },
-        ];
-    const boundaries: GeoJSON.FeatureCollection = boundariesRes.ok
-      ? await boundariesRes.json()
-      : emptyFc;
-    return { indicators, boundaries };
+    const res = await fetch(`${base}/api/v1/indicators`, { next: { revalidate: 300 } });
+    if (res.ok) return res.json();
   } catch {
-    return {
-      indicators: [
-        {
-          code: 'population_density',
-          name: 'Population density',
-          domain: 'population',
-          unit: 'people/km2',
-          available_periods: ['2000', '2010', '2020'],
-        },
-      ] as IndicatorSummary[],
-      boundaries: emptyFc,
-    };
+    /* fall through */
   }
+  return [
+    {
+      code: 'population_density',
+      name: 'Population density',
+      domain: 'population',
+      unit: 'people/km2',
+      available_periods: ['2000', '2010', '2020'],
+    },
+  ];
 }
 
 export default async function AtlasPage() {
-  const { indicators, boundaries } = await getBootstrap();
+  const indicators = await getIndicators();
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#8FA3BC]">Loading Atlas…</div>}>
-      <AtlasExplorer initialIndicators={indicators} initialBoundaries={boundaries} />
+    <Suspense fallback={<div className="p-8 text-sm text-muted">Loading Atlas…</div>}>
+      <AtlasExplorer initialIndicators={indicators} />
     </Suspense>
   );
 }

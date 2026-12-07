@@ -11,13 +11,26 @@ Geospatial intelligence and data visualization platform for Sonora, Mexico.
 
 ## Quick start
 
-### Prerequisites
+### Run everything with Docker
 
-- Node.js 20+
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- Docker Desktop (WSL2 backend on Windows)
+Only Docker Desktop is required (WSL2 backend on Windows).
 
-### Setup
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:3000/atlas](http://localhost:3000/atlas). The API is also reachable at [http://localhost:5000/swagger-ui](http://localhost:5000/swagger-ui).
+
+On start-up the `init` service applies migrations and seeds the catalog. If the database is empty it also loads boundaries (from `data/raw/sonora_municipios.geojson` when that file exists, otherwise the demo grid) and population. A database that already has data is left as it is.
+
+- Stop: `docker compose down` (add `-v` to also delete the database volume).
+- After changing code: `docker compose up --build` again. The containers run production builds, so there is no hot reload.
+- Run a pipeline by hand: `docker compose run --rm init atlas-data run population`.
+- `INEGI_TOKEN` and `SECRET_KEY` are read from `.env` if it exists.
+
+### Develop on the host (hot reload)
+
+Prerequisites: Node.js 20+, Python 3.12+ with [uv](https://docs.astral.sh/uv/), and Docker Desktop for the database.
 
 ```bash
 cp .env.example .env
@@ -30,7 +43,7 @@ uv run atlas-data run boundaries --use-demo
 uv run atlas-data run population
 ```
 
-### Run locally
+Then start the two dev servers (stop the Docker `api` and `web` containers first, since they use the same ports):
 
 ```bash
 # Terminal 1 — API

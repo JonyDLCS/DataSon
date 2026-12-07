@@ -1,4 +1,5 @@
 from flask import Flask
+from flask_compress import Compress
 from flask_smorest import Api
 from sqlalchemy import text
 
@@ -9,7 +10,9 @@ from sonora_api.extensions import SessionLocal, cache, engine
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
+    app.config.setdefault("COMPRESS_MIMETYPES", ["application/json"])
     cache.init_app(app)
+    Compress(app)
 
     api = Api(app)
     from sonora_api.routes import register_blueprints

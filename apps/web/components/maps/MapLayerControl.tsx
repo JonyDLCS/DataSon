@@ -1,33 +1,41 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { fetchJson } from '@/lib/api';
+type Props = {
+  dataLabel: string;
+  showData: boolean;
+  showBoundaries: boolean;
+  onShowData: (value: boolean) => void;
+  onShowBoundaries: (value: boolean) => void;
+};
 
-type Layer = { id: string; name: string; type: string; domain?: string };
-
-export function MapLayerControl() {
-  const [layers, setLayers] = useState<Layer[]>([]);
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    fetchJson<{ layers: Layer[] }>('/map/layers')
-      .then((res) => setLayers(res.layers))
-      .catch(() => setLayers([]));
-  }, []);
-
+export function MapLayerControl({
+  dataLabel,
+  showData,
+  showBoundaries,
+  onShowData,
+  onShowBoundaries,
+}: Props) {
   return (
-    <div className="rounded-lg border border-border bg-panel p-4">
-      {layers.map((layer) => (
-        <label key={layer.id} className="flex items-center gap-2 py-2 text-sm">
-          <input
-            type="checkbox"
-            checked={enabled[layer.id] ?? layer.id === 'municipalities'}
-            onChange={(e) => setEnabled((s) => ({ ...s, [layer.id]: e.target.checked }))}
-          />
-          <span>{layer.name}</span>
-          <span className="ml-auto text-[10px] uppercase text-[#6B7D96]">{layer.type}</span>
-        </label>
-      ))}
+    <div className="rounded-lg border border-border bg-panel/95 p-3 text-sm backdrop-blur">
+      <p className="mb-2 text-xs text-muted">Layers</p>
+      <label className="flex cursor-pointer items-center gap-2 py-1">
+        <input
+          type="checkbox"
+          checked={showData}
+          onChange={(e) => onShowData(e.target.checked)}
+          className="accent-cyan"
+        />
+        <span>{dataLabel}</span>
+      </label>
+      <label className="flex cursor-pointer items-center gap-2 py-1">
+        <input
+          type="checkbox"
+          checked={showBoundaries}
+          onChange={(e) => onShowBoundaries(e.target.checked)}
+          className="accent-cyan"
+        />
+        <span>Municipal boundaries</span>
+      </label>
     </div>
   );
 }

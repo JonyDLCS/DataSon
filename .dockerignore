@@ -1,0 +1,20 @@
+.git
+.github
+.venv
+.ruff_cache
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/node_modules
+apps/web/.next
+apps/web/test-results
+apps/web/playwright-report
+docs
+
+# Mounted into the containers at runtime instead of baked into images
+data
+
+# Secrets stay on the host; Compose passes what the containers need
+.env
+.env.*
+!.env.example

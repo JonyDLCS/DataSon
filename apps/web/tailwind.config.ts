@@ -17,6 +17,9 @@ export default {
         electric: '#4779FF',
         mint: '#40D6AD',
         amber: '#E7AC53',
+        muted: '#8FA3BC',
+        'muted-dim': '#6B7D96',
+        foreground: '#E8EDF4',
       },
       fontFamily: {
         heading: ['var(--font-space-grotesk)', 'sans-serif'],
