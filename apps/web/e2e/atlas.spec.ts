@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('atlas page loads shell', async ({ page }) => {
   await page.goto('/atlas?indicator=population_density&period=2020');
-  await expect(page.getByRole('link', { name: 'Sonora Atlas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'DataSON' })).toBeVisible();
   await expect(page.getByPlaceholder('Search municipalities…')).toBeVisible();
 });
 

@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'SONORA ATLAS',
+  title: 'DataSON',
   description: 'Geospatial intelligence platform for Sonora, Mexico',
 };
 

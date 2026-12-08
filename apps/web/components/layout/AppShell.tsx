@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { GitCompare, Map } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -45,8 +46,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel/80 px-4 backdrop-blur-xl">
-        <Link href="/atlas" className="shrink-0 text-sm font-semibold tracking-tight text-foreground">
-          Sonora Atlas
+        <Link href="/atlas" className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-foreground">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={180}
+            height={150}
+            className="h-7 w-auto dark:invert"
+            priority
+          />
+          <span className="text-xl font-bold">DataSON</span>
         </Link>
         <div className="hidden md:block">
           <SegmentedControl
