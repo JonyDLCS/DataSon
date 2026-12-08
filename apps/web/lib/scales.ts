@@ -1,4 +1,5 @@
-import { PALETTES, binIndex, colorForValue } from '@/lib/palettes';
+import { binIndex, paletteStops } from '@/lib/palettes';
+import { noDataFill, type ThemeMode } from '@/lib/theme-colors';
 
 function parseHex(hex: string): [number, number, number] {
   const h = hex.replace('#', '');
@@ -15,7 +16,7 @@ function lerp(a: number, b: number, t: number) {
 }
 
 function interpolatePalette(stops: string[], n: number): string[] {
-  if (n <= 1) return [stops[0] ?? '#26374B'];
+  if (n <= 1) return [stops[0] ?? '#E5E5EA'];
   if (stops.length >= n) return stops.slice(0, n);
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
@@ -31,8 +32,12 @@ function interpolatePalette(stops: string[], n: number): string[] {
   return out;
 }
 
-export function paletteForClasses(paletteKey: string, classCount: number): string[] {
-  const base = PALETTES[paletteKey] ?? PALETTES.population_density;
+export function paletteForClasses(
+  paletteKey: string,
+  classCount: number,
+  theme: ThemeMode = 'light'
+): string[] {
+  const base = paletteStops(paletteKey, theme);
   const n = Math.max(1, classCount);
   return interpolatePalette(base, n);
 }
@@ -74,11 +79,12 @@ export function divergingBreaks(values: number[], nClasses: number): number[] {
 export function colorForValueScaled(
   value: number | null | undefined,
   breaks: number[],
-  paletteKey: string
+  paletteKey: string,
+  theme: ThemeMode = 'light'
 ): string {
-  if (value == null || breaks.length < 2) return '#26374B';
+  if (value == null || breaks.length < 2) return noDataFill(theme);
   const classCount = breaks.length - 1;
-  const colors = paletteForClasses(paletteKey, classCount);
+  const colors = paletteForClasses(paletteKey, classCount, theme);
   const idx = binIndex(value, breaks);
   return colors[Math.min(idx, colors.length - 1)];
 }
@@ -87,15 +93,15 @@ export function rgbaForValue(
   value: number | null | undefined,
   breaks: number[],
   paletteKey: string,
-  alpha = 200
+  alpha = 200,
+  theme: ThemeMode = 'light'
 ): [number, number, number, number] {
-  const hex = colorForValueScaled(value, breaks, paletteKey);
+  const hex = colorForValueScaled(value, breaks, paletteKey, theme);
   const [r, g, b] = parseHex(hex);
   return [r, g, b, alpha];
 }
 
-/** @deprecated use colorForValueScaled — kept for gradual migration */
-export { colorForValue, binIndex };
+export { binIndex };
 
 export function heightScale(
   value: number | null | undefined,

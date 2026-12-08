@@ -1,46 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/cn';
+import { usePathname, useRouter } from 'next/navigation';
 import { GitCompare, Map } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
 
 const NAV = [
-  { href: '/atlas', label: 'Atlas', icon: Map },
-  { href: '/compare', label: 'Compare', icon: GitCompare },
+  { href: '/atlas', label: 'Atlas', icon: Map, segment: 'atlas' as const },
+  { href: '/compare', label: 'Compare', icon: GitCompare, segment: 'compare' as const },
 ];
-
-function NavLink({
-  item,
-  className,
-  showLabel = true,
-}: {
-  item: (typeof NAV)[number];
-  className?: string;
-  showLabel?: boolean;
-}) {
-  const pathname = usePathname();
-  const active = pathname?.startsWith(item.href);
-  const Icon = item.icon;
-  return (
-    <Link
-      href={item.href}
-      className={cn(
-        'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
-        active ? 'bg-elevated text-cyan' : 'text-muted hover:bg-elevated hover:text-white',
-        className
-      )}
-    >
-      <Icon className="h-4 w-4 shrink-0" />
-      {showLabel ? <span>{item.label}</span> : <span className="sr-only">{item.label}</span>}
-    </Link>
-  );
-}
 
 function MobileTabBar() {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-border bg-panel/95 px-2 py-1 backdrop-blur md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-border bg-panel/90 px-2 py-1.5 backdrop-blur-xl md:hidden">
       {NAV.map((item) => {
         const active = pathname?.startsWith(item.href);
         const Icon = item.icon;
@@ -49,8 +24,8 @@ function MobileTabBar() {
             key={item.href}
             href={item.href}
             className={cn(
-              'flex flex-col items-center gap-0.5 rounded-md px-2 py-1 text-[10px]',
-              active ? 'text-cyan' : 'text-muted'
+              'flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-xs font-medium',
+              active ? 'text-accent-text' : 'text-muted'
             )}
           >
             <Icon className="h-5 w-5" />
@@ -63,31 +38,31 @@ function MobileTabBar() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const segment = pathname?.startsWith('/compare') ? 'compare' : 'atlas';
+
   return (
-    <div className="flex min-h-dvh bg-obsidian text-foreground">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-border bg-panel px-4 py-6 lg:flex">
-        <div className="mb-8">
-          <p className="font-heading text-xs uppercase tracking-[0.2em] text-cyan/80">Sonora Atlas</p>
-          <h1 className="font-heading text-lg font-semibold">Geospatial intelligence</h1>
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel/80 px-4 backdrop-blur-xl">
+        <Link href="/atlas" className="shrink-0 text-sm font-semibold tracking-tight text-foreground">
+          Sonora Atlas
+        </Link>
+        <div className="hidden md:block">
+          <SegmentedControl
+            size="sm"
+            value={segment}
+            onChange={(id) => {
+              const target = NAV.find((n) => n.segment === id);
+              if (target && !pathname?.startsWith(target.href)) router.push(target.href);
+            }}
+            options={NAV.map((n) => ({ id: n.segment, label: n.label, icon: <n.icon className="h-3.5 w-3.5" /> }))}
+          />
         </div>
-        <nav className="flex flex-col gap-1">
-          {NAV.map((item) => (
-            <NavLink key={item.href} item={item} />
-          ))}
-        </nav>
-      </aside>
+        <ThemeToggle />
+      </header>
 
-      {/* Tablet icon rail */}
-      <aside className="hidden w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-panel py-4 md:flex lg:hidden">
-        {NAV.map((item) => (
-          <NavLink key={item.href} item={item} showLabel={false} className="px-2" />
-        ))}
-      </aside>
-
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-14 md:pb-0">
-        {children}
-      </main>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-14 md:pb-0">{children}</main>
 
       <MobileTabBar />
     </div>

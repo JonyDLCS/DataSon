@@ -1,6 +1,7 @@
 'use client';
 
 import type { IndicatorSummary } from '@/lib/api';
+import { SELECT_CLASS } from '@/components/ui/selectStyles';
 
 type Props = {
   indicators: IndicatorSummary[];
@@ -16,12 +17,12 @@ export function HeightIndicatorSelect({
   onChange,
 }: Props) {
   return (
-    <div className="rounded-lg border border-border bg-panel/95 p-3 backdrop-blur">
+    <div>
       <label className="mb-1 block text-xs text-muted">Height (3D)</label>
       <select
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value || null)}
-        className="w-full rounded-md border border-border bg-elevated px-2 py-2 text-sm text-white"
+        className={SELECT_CLASS}
       >
         <option value="">Same as color</option>
         {indicators

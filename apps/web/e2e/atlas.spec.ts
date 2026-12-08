@@ -2,22 +2,20 @@ import { test, expect } from '@playwright/test';
 
 test('atlas page loads shell', async ({ page }) => {
   await page.goto('/atlas?indicator=population_density&period=2020');
-  await expect(page.getByRole('heading', { name: 'Atlas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sonora Atlas' })).toBeVisible();
+  await expect(page.getByPlaceholder('Search municipalities…')).toBeVisible();
 });
 
 test('view mode controls visible', async ({ page }) => {
   await page.goto('/atlas?indicator=population_density&period=2020');
-  await expect(page.getByRole('button', { name: '3D' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Flat' })).toBeVisible();
+  await page.getByRole('button', { name: '3D' }).click();
+  await expect(page.getByRole('option', { name: 'Flat' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Columns' })).toBeVisible();
 });
 
 test('period change does not reload document', async ({ page }) => {
   await page.goto('/atlas?indicator=population_density&period=2020');
-  const navBefore = 0;
-  page.on('request', (req) => {
-    if (req.resourceType() === 'document') navBefore;
-  });
-  const slider = page.locator('input[type=range"]').first();
+  const slider = page.locator('input[type="range"]').first();
   await slider.fill('1');
   await page.waitForTimeout(500);
   const url = page.url();
