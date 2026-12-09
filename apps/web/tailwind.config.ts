@@ -1,6 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 export default {
+  darkMode: 'class',
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -9,21 +10,24 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#080D16',
-        panel: '#111B29',
-        elevated: '#192638',
-        border: '#26374B',
-        cyan: '#39BDEB',
-        electric: '#4779FF',
-        mint: '#40D6AD',
-        amber: '#E7AC53',
-        muted: '#8FA3BC',
-        'muted-dim': '#6B7D96',
-        foreground: '#E8EDF4',
+        background: 'rgb(var(--background) / <alpha-value>)',
+        panel: 'rgb(var(--panel) / <alpha-value>)',
+        elevated: 'rgb(var(--elevated) / <alpha-value>)',
+        border: 'rgb(var(--border) / <alpha-value>)',
+        foreground: 'rgb(var(--foreground) / <alpha-value>)',
+        muted: 'rgb(var(--muted) / <alpha-value>)',
+        'muted-dim': 'rgb(var(--muted-dim) / <alpha-value>)',
+        accent: 'rgb(var(--accent) / <alpha-value>)',
+        'accent-text': 'rgb(var(--accent-text) / <alpha-value>)',
+        warning: 'rgb(var(--warning) / <alpha-value>)',
       },
-      fontFamily: {
-        heading: ['var(--font-space-grotesk)', 'sans-serif'],
-        mono: ['var(--font-ibm-plex-mono)', 'monospace'],
+      borderRadius: {
+        card: '12px',
+        panel: '16px',
+      },
+      boxShadow: {
+        float: 'var(--shadow-float)',
+        card: 'var(--shadow-card)',
       },
     },
   },

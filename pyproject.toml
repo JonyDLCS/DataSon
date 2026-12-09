@@ -1,7 +1,7 @@
 [project]
-name = "sonora-atlas"
+name = "datason"
 version = "0.1.0"
-description = "SONORA ATLAS monorepo"
+description = "DataSON monorepo"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

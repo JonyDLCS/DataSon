@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-export type AtlasViewMode = 'flat' | 'extruded' | 'columns' | 'terrain';
+export type AtlasViewMode = 'flat' | 'extruded' | 'columns';
 
 export type AtlasParams = {
   indicator: string;
@@ -22,13 +22,14 @@ const DEFAULTS: AtlasParams = {
 
 function parseParams(search: string): AtlasParams {
   const sp = new URLSearchParams(search);
-  const mode = (sp.get('mode') as AtlasViewMode) || DEFAULTS.mode;
-  const validModes: AtlasViewMode[] = ['flat', 'extruded', 'columns', 'terrain'];
+  const rawMode = sp.get('mode');
+  const mode: AtlasViewMode =
+    rawMode === 'flat' || rawMode === 'columns' ? rawMode : 'extruded';
   return {
     indicator: sp.get('indicator') ?? DEFAULTS.indicator,
     period: sp.get('period') ?? DEFAULTS.period,
     geo: sp.get('geo'),
-    mode: validModes.includes(mode) ? mode : DEFAULTS.mode,
+    mode,
     heightIndicator: sp.get('heightIndicator'),
   };
 }

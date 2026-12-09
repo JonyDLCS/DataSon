@@ -8,11 +8,11 @@ import { colorForValueScaled } from '@/lib/scales';
 import type { AtlasViewMode } from '@/lib/useAtlasParams';
 import { DeckExtrusionOverlay } from '@/components/maps/DeckExtrusionOverlay';
 import { numericValuesForPeriod, valuesForPeriod } from '@/lib/atlas-data';
-import { cn } from '@/lib/cn';
-import { RotateCcw } from 'lucide-react';
+import { useResolvedTheme } from '@/lib/useResolvedTheme';
+import { mapHoverStroke, mapSelectionStroke, noDataFill } from '@/lib/theme-colors';
 
-const BASE_STYLE =
-  'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const BASE_STYLE_LIGHT = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const BASE_STYLE_DARK = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 
 const INITIAL_VIEW = { longitude: -110.7, latitude: 29.3, zoom: 5.8, pitch: 0, bearing: 0 };
 
@@ -37,6 +37,7 @@ type Props = {
   onSelect?: (code: string | null) => void;
   onHover?: (info: HoverInfo) => void;
   onHoverCode?: (code: string | null) => void;
+  resetRef?: React.MutableRefObject<(() => void) | null>;
 };
 
 export function AtlasMap({
@@ -53,16 +54,23 @@ export function AtlasMap({
   onSelect,
   onHover,
   onHoverCode,
+  resetRef,
 }: Props) {
+  const theme = useResolvedTheme();
   const mapRef = useRef<MapRef>(null);
+  const [styleLoaded, setStyleLoaded] = useState(false);
   const [localHover, setLocalHover] = useState<string | null>(null);
   const activeHover = hoverCode ?? localHover;
 
+  const mapStyle = theme === 'dark' ? BASE_STYLE_DARK : BASE_STYLE_LIGHT;
+  const ndFill = noDataFill(theme);
+  const selectionStroke = mapSelectionStroke();
+  const hoverStroke = mapHoverStroke(theme);
+
   const valueByCode = useMemo(() => valuesForPeriod(series ?? undefined, period), [series, period]);
   const heightByCode = useMemo(() => {
-    const heightPeriod = period;
     const src = heightSeries ?? series;
-    return valuesForPeriod(src ?? undefined, heightPeriod);
+    return valuesForPeriod(src ?? undefined, period);
   }, [heightSeries, series, period]);
 
   const colorByCode = useMemo(() => {
@@ -82,14 +90,14 @@ export function AtlasMap({
 
   const paintColor = useMemo(() => {
     const entries = [...valueByCode.entries()];
-    if (!entries.length) return '#26374B';
+    if (!entries.length) return ndFill;
     const matchExpr: unknown[] = ['match', ['get', 'code']];
     entries.forEach(([code, { value }]) => {
-      matchExpr.push(code, colorForValueScaled(value, breaks, paletteKey));
+      matchExpr.push(code, colorForValueScaled(value, breaks, paletteKey, theme));
     });
-    matchExpr.push('#26374B');
+    matchExpr.push(ndFill);
     return matchExpr;
-  }, [valueByCode, breaks, paletteKey]);
+  }, [valueByCode, breaks, paletteKey, theme, ndFill]);
 
   const useDeck = viewMode !== 'flat';
   const fillOpacity = useDeck ? 0.05 : 0.78;
@@ -146,36 +154,33 @@ export function AtlasMap({
     [onHoverCode, onHover, valueByCode, series?.indicator.unit]
   );
 
-  const onMapLoad = useCallback(() => {
-    const map = mapRef.current?.getMap();
-    if (!map || map.getSource('terrain-dem')) return;
-    try {
-      map.addSource('terrain-dem', {
-        type: 'raster-dem',
-        url: 'https://demotiles.maplibre.org/terrain-tiles/tiles.json',
-        tileSize: 256,
-      });
-    } catch {
-      /* source may exist */
-    }
-  }, []);
-
-  useEffect(() => {
+  const applyViewMode = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map || !map.isStyleLoaded()) return;
-    const terrainOn = viewMode === 'terrain';
-    try {
-      if (terrainOn && map.getSource('terrain-dem')) {
-        map.setTerrain({ source: 'terrain-dem', exaggeration: 1.4 });
-      } else {
-        map.setTerrain(null);
-      }
-    } catch {
-      /* ignore */
-    }
     const pitch = viewMode === 'flat' ? 0 : viewMode === 'columns' ? 55 : 50;
     map.easeTo({ pitch, duration: 700 });
   }, [viewMode]);
+
+  const onMapLoad = useCallback(() => {
+    setStyleLoaded(true);
+    applyViewMode();
+  }, [applyViewMode]);
+
+  useEffect(() => {
+    if (!styleLoaded) return;
+    applyViewMode();
+  }, [styleLoaded, applyViewMode]);
+
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const once = () => {
+      setStyleLoaded(true);
+      applyViewMode();
+    };
+    if (map.isStyleLoaded()) once();
+    else map.once('styledata', once);
+  }, [mapStyle, applyViewMode]);
 
   useEffect(() => {
     if (!flyToCode) return;
@@ -193,19 +198,25 @@ export function AtlasMap({
   }, [flyToCode, boundaries.features]);
 
   const boundariesKey = useMemo(() => {
-    return `${boundaries.features.length}|${viewMode}`;
-  }, [boundaries.features.length, viewMode]);
+    return `${boundaries.features.length}|${viewMode}|${theme}`;
+  }, [boundaries.features.length, viewMode, theme]);
 
-  const resetView = () => {
-    mapRef.current?.easeTo({ ...INITIAL_VIEW, duration: 800 });
-  };
+  useEffect(() => {
+    if (!resetRef) return;
+    resetRef.current = () => {
+      mapRef.current?.easeTo({ ...INITIAL_VIEW, duration: 800 });
+    };
+    return () => {
+      resetRef.current = null;
+    };
+  }, [resetRef]);
 
   const empty = boundaries.features.length === 0;
   if (empty) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 bg-obsidian p-6 text-center text-sm text-muted">
+      <div className="flex h-full flex-col items-center justify-center gap-2 bg-background p-6 text-center text-sm text-muted">
         <p>No municipal boundaries loaded.</p>
-        <p className="font-mono text-xs text-muted-dim">
+        <p className="text-xs text-muted-dim">
           Run: uv run atlas-data run boundaries --source-path data/raw/sonora_municipios.geojson
         </p>
       </div>
@@ -217,7 +228,7 @@ export function AtlasMap({
       <MapGL
         ref={mapRef}
         initialViewState={INITIAL_VIEW}
-        mapStyle={BASE_STYLE}
+        mapStyle={mapStyle}
         style={{ width: '100%', height: '100%' }}
         interactiveLayerIds={
           useDeck && showData
@@ -245,7 +256,7 @@ export function AtlasMap({
             type="fill"
             layout={{ visibility: showData && !useDeck ? 'visible' : 'none' }}
             paint={{
-              'fill-color': (Array.isArray(paintColor) ? paintColor : '#26374B') as never,
+              'fill-color': (Array.isArray(paintColor) ? paintColor : ndFill) as never,
               'fill-opacity': fillOpacity,
             }}
           />
@@ -257,10 +268,10 @@ export function AtlasMap({
               'line-color': [
                 'case',
                 ['==', ['get', 'code'], selectedCode ?? ''],
-                '#39BDEB',
+                selectionStroke,
                 ['==', ['get', 'code'], activeHover ?? ''],
-                '#E7AC53',
-                '#26374B',
+                hoverStroke,
+                theme === 'dark' ? '#48484A' : '#C7C7CC',
               ],
               'line-width': [
                 'case',
@@ -274,32 +285,20 @@ export function AtlasMap({
           />
         </Source>
         {showData ? (
-        <DeckExtrusionOverlay
-          boundaries={boundaries}
-          viewMode={viewMode}
-          colorByCode={colorByCode}
-          heightByCode={heightValuesByCode}
-          breaks={breaks}
-          paletteKey={paletteKey}
-          selectedCode={selectedCode}
-          hoverCode={activeHover}
-          onSelect={onSelect}
-          onHover={handleDeckHover}
-        />
+          <DeckExtrusionOverlay
+            boundaries={boundaries}
+            viewMode={viewMode}
+            colorByCode={colorByCode}
+            heightByCode={heightValuesByCode}
+            breaks={breaks}
+            paletteKey={paletteKey}
+            selectedCode={selectedCode}
+            hoverCode={activeHover}
+            onSelect={onSelect}
+            onHover={handleDeckHover}
+          />
         ) : null}
       </MapGL>
-      <button
-        type="button"
-        onClick={resetView}
-        className={cn(
-          'absolute bottom-4 right-4 z-10 flex items-center gap-1 rounded-md border border-border',
-          'bg-panel/90 px-2 py-1.5 text-xs text-foreground backdrop-blur hover:border-cyan/50'
-        )}
-        aria-label="Reset map view"
-      >
-        <RotateCcw className="h-3.5 w-3.5" />
-        Reset view
-      </button>
     </div>
   );
 }

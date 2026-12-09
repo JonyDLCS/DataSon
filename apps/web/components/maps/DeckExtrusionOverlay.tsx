@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { IControl } from 'maplibre-gl';
 import type { AtlasViewMode } from '@/lib/useAtlasParams';
 import { heightScale, rgbaForValue } from '@/lib/scales';
+import { useResolvedTheme } from '@/lib/useResolvedTheme';
+import { PALETTE } from '@/lib/theme-colors';
 
 export type DeckOverlayProps = {
   boundaries: GeoJSON.FeatureCollection;
@@ -93,6 +95,12 @@ function columnData(
   }>;
 }
 
+function hexToRgba(hex: string, alpha: number): [number, number, number, number] {
+  const h = hex.replace('#', '');
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, alpha];
+}
+
 export function DeckExtrusionOverlay(props: DeckOverlayProps) {
   const {
     boundaries,
@@ -106,6 +114,9 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
     onSelect,
     onHover,
   } = props;
+
+  const theme = useResolvedTheme();
+  const highlightRgb = useMemo(() => hexToRgba(PALETTE.periwinkle, 120), []);
 
   const maxHeight = useMemo(() => {
     let m = 0;
@@ -128,6 +139,11 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
   const layers = useMemo(() => {
     if (viewMode === 'flat') return [];
 
+    const lineRgb =
+      theme === 'dark'
+        ? ([72, 72, 74, 180] as [number, number, number, number])
+        : ([199, 199, 204, 180] as [number, number, number, number]);
+
     const pickHandlers = {
       onClick: (info: { object?: { properties?: { code?: string }; code?: string } }) => {
         const code = info.object?.properties?.code ?? info.object?.code ?? null;
@@ -138,7 +154,7 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
         onHover?.(code);
       },
       autoHighlight: true,
-      highlightColor: [57, 189, 235, 120] as [number, number, number, number],
+      highlightColor: highlightRgb,
       pickable: true,
     };
 
@@ -151,41 +167,40 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
           radius: 2500,
           elevationScale: 1,
           getPosition: (d) => d.position,
-          getFillColor: (d) => rgbaForValue(d.colorValue, breaks, paletteKey, 220),
+          getFillColor: (d) => rgbaForValue(d.colorValue, breaks, paletteKey, 220, theme),
           getElevation: (d) => heightScale(d.heightValue, maxHeight),
           transitions: { getElevation: 600, getFillColor: 400 },
           updateTriggers: {
             getElevation: [maxHeight, heightByCode],
-            getFillColor: [breaks, paletteKey, colorByCode],
+            getFillColor: [breaks, paletteKey, colorByCode, theme],
           },
           ...pickHandlers,
         }),
       ];
     }
 
-    if (viewMode === 'extruded' || viewMode === 'terrain') {
-      const extruded = viewMode === 'extruded' || viewMode === 'terrain';
+    if (viewMode === 'extruded') {
       return [
         new GeoJsonLayer({
           id: 'muni-3d',
           data: geoData,
-          extruded,
+          extruded: true,
           wireframe: false,
           getFillColor: (f) =>
             rgbaForValue(
               f.properties?.colorValue as number | null,
               breaks,
               paletteKey,
-              selectedCode === f.properties?.code || hoverCode === f.properties?.code ? 255 : 210
+              selectedCode === f.properties?.code || hoverCode === f.properties?.code ? 255 : 210,
+              theme
             ),
-          getElevation: (f) =>
-            heightScale(f.properties?.heightValue as number | null, maxHeight),
-          getLineColor: [38, 55, 75, 180],
+          getElevation: (f) => heightScale(f.properties?.heightValue as number | null, maxHeight),
+          getLineColor: lineRgb,
           lineWidthMinPixels: 1,
           transitions: { getElevation: 600, getFillColor: 400 },
           updateTriggers: {
             getElevation: [maxHeight, heightByCode],
-            getFillColor: [breaks, paletteKey, colorByCode, selectedCode, hoverCode],
+            getFillColor: [breaks, paletteKey, colorByCode, selectedCode, hoverCode, theme],
           },
           ...pickHandlers,
         }),
@@ -206,6 +221,8 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
     hoverCode,
     onSelect,
     onHover,
+    theme,
+    highlightRgb,
   ]);
 
   if (!layers.length) return null;
