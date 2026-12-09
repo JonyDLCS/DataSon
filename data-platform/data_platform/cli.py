@@ -6,14 +6,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = typer.Typer(
-    help="SONORA ATLAS data platform CLI",
+    help="DataSON data platform CLI",
     no_args_is_help=True,
 )
 
 
 @app.callback()
 def main() -> None:
-    """Load and validate Sonora Atlas datasets."""
+    """Load and validate DataSON datasets."""
 
 
 @app.command("run")

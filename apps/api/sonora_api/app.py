@@ -25,7 +25,7 @@ def create_app(config_class=Config) -> Flask:
 
     @app.get("/health")
     def health():
-        payload = {"status": "ok", "service": "sonora-atlas-api"}
+        payload = {"status": "ok", "service": "datason-api"}
         try:
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))

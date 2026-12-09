@@ -13,5 +13,5 @@ def test_health(client):
     res = client.get("/health")
     assert res.status_code in (200, 503)
     body = res.get_json()
-    assert body["service"] == "sonora-atlas-api"
+    assert body["service"] == "datason-api"
     assert "database" in body

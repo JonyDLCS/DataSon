@@ -2,7 +2,7 @@ import os
 
 
 class Config:
-    API_TITLE = "SONORA ATLAS API"
+    API_TITLE = "DataSON API"
     API_VERSION = "v1"
     OPENAPI_VERSION = "3.0.3"
     OPENAPI_URL_PREFIX = "/"
