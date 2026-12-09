@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-SONORA ATLAS needs municipal boundaries, time-series observations, spatial joins, and API-friendly aggregations.
+DataSON needs municipal boundaries, time-series observations, spatial joins, and API-friendly aggregations.
 
 ## Decision
 

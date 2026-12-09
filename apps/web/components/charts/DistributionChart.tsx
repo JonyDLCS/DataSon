@@ -5,6 +5,7 @@ import { EChart } from '@/components/charts/EChart';
 import { histogramBins } from '@/lib/scales';
 import { numericValuesForPeriod } from '@/lib/atlas-data';
 import type { ChoroplethSeriesResponse } from '@/lib/api';
+import { useChartTheme } from '@/lib/chart-theme';
 
 type Props = {
   series: ChoroplethSeriesResponse;
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function DistributionChart({ series, period, highlightCode }: Props) {
+  const ct = useChartTheme();
   const values = numericValuesForPeriod(series, period);
   const highlightValue =
     highlightCode != null
@@ -28,12 +30,12 @@ export function DistributionChart({ series, period, highlightCode }: Props) {
       xAxis: {
         type: 'category',
         data: bins.map((b) => `${b.min.toFixed(1)}`),
-        axisLabel: { color: '#8FA3BC', fontSize: 9, rotate: 35 },
+        axisLabel: { color: ct.axis, fontSize: 9, rotate: 35 },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#8FA3BC', fontSize: 10 },
-        splitLine: { lineStyle: { color: '#26374B' } },
+        axisLabel: { color: ct.axis, fontSize: 10 },
+        splitLine: { lineStyle: { color: ct.grid } },
       },
       series: [
         {
@@ -43,14 +45,17 @@ export function DistributionChart({ series, period, highlightCode }: Props) {
               highlightValue != null && highlightValue >= b.min && highlightValue <= b.max;
             return {
               value: b.count,
-              itemStyle: { color: inBin ? '#39BDEB' : '#4779FF', opacity: inBin ? 1 : 0.65 },
+              itemStyle: {
+                color: inBin ? ct.seriesPrimary : ct.seriesMuted,
+                opacity: inBin ? 1 : 0.65,
+              },
             };
           }),
           barMaxWidth: 28,
         },
       ],
     };
-  }, [values, highlightValue]);
+  }, [values, highlightValue, ct]);
 
   return <EChart className="h-36" option={option} />;
 }

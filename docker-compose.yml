@@ -2,7 +2,7 @@
 # Database only (for running the API and web on the host): `docker compose up -d db`
 
 x-api-image: &api-image
-  image: sonora-atlas-api
+  image: datason-api
   build:
     context: .
     dockerfile: infrastructure/docker/api.Dockerfile
@@ -15,7 +15,7 @@ x-api-env: &api-env
 services:
   db:
     image: postgis/postgis:16-3.4
-    container_name: sonora_atlas_db
+    container_name: datason_db
     environment:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: atlas_dev
@@ -62,7 +62,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: sonora-atlas-web
+    image: datason-web
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
@@ -79,7 +79,7 @@ services:
 
   martin:
     image: ghcr.io/maplibre/martin:v0.14.2
-    container_name: sonora_atlas_martin
+    container_name: datason_martin
     depends_on:
       db:
         condition: service_healthy

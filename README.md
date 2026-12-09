@@ -1,4 +1,4 @@
-# SONORA ATLAS
+# DataSON
 
 Geospatial intelligence and data visualization platform for Sonora, Mexico.
 

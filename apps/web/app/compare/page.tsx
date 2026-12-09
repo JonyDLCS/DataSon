@@ -6,16 +6,14 @@ import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { fetchJson, type IndicatorSummary, type MunicipalityRef } from '@/lib/api';
 import { MetricComparison } from '@/components/dashboard/MetricComparison';
+import { Card } from '@/components/ui/Card';
+import { SELECT_CLASS } from '@/components/ui/selectStyles';
+import { COMPARE_A, COMPARE_B } from '@/lib/chart-theme';
 
 const COMPARED = ['population_total', 'population_density', 'population_growth_rate'];
 
-// Same colours in the selectors, the cards and the trend chart.
-const COLOR_A = '#39BDEB';
-const COLOR_B = '#E7AC53';
-
-const CARD = 'rounded-xl border border-border bg-panel p-4 md:p-5';
-const SELECT =
-  'mt-1 block h-9 w-full rounded-md border border-border bg-elevated px-2 text-sm text-white';
+const COLOR_A = COMPARE_A;
+const COLOR_B = COMPARE_B;
 
 const CompareTrendChart = dynamic(
   () => import('@/components/charts/CompareTrendChart').then((m) => m.CompareTrendChart),
@@ -106,9 +104,9 @@ function ComparePageInner() {
     <AppShell>
       <div className="min-h-0 w-full flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 md:p-8">
-          <header className={`${CARD} flex flex-wrap items-end justify-between gap-4`}>
+          <Card as="header" className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="font-heading text-2xl font-semibold">Compare</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">Compare</h2>
               <p className="mt-1 text-sm text-muted">Two municipalities side by side</p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
@@ -117,7 +115,7 @@ function ComparePageInner() {
                   <span className="h-2 w-2 rounded-full" style={{ background: COLOR_A }} />
                   Municipality A
                 </span>
-                <select value={geoA} onChange={(e) => setGeoA(e.target.value)} className={SELECT}>
+                <select value={geoA} onChange={(e) => setGeoA(e.target.value)} className={SELECT_CLASS}>
                   {municipalityOptions(geoA)}
                 </select>
               </label>
@@ -126,7 +124,7 @@ function ComparePageInner() {
                   <span className="h-2 w-2 rounded-full" style={{ background: COLOR_B }} />
                   Municipality B
                 </span>
-                <select value={geoB} onChange={(e) => setGeoB(e.target.value)} className={SELECT}>
+                <select value={geoB} onChange={(e) => setGeoB(e.target.value)} className={SELECT_CLASS}>
                   {municipalityOptions(geoB)}
                 </select>
               </label>
@@ -135,7 +133,7 @@ function ComparePageInner() {
                 <select
                   value={periods.includes(period) ? period : periods[periods.length - 1]}
                   onChange={(e) => setPeriod(e.target.value)}
-                  className={`${SELECT} font-mono`}
+                  className={SELECT_CLASS}
                 >
                   {periods.map((year) => (
                     <option key={year} value={year}>
@@ -145,12 +143,12 @@ function ComparePageInner() {
                 </select>
               </label>
             </div>
-          </header>
+          </Card>
 
           {comparisons === null ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
               {COMPARED.map((code) => (
-                <div key={code} className={`${CARD} h-56 animate-pulse`} />
+                <Card key={code} className="h-56 animate-pulse" />
               ))}
             </div>
           ) : comparisons.length ? (
@@ -176,12 +174,12 @@ function ComparePageInner() {
               ))}
             </div>
           ) : (
-            <div className={`${CARD} text-sm text-muted`}>No comparison data available.</div>
+            <Card className="text-sm text-muted">No comparison data available.</Card>
           )}
 
           {primary ? (
-            <section className={CARD}>
-              <h3 className="font-heading text-base font-semibold text-white">
+            <Card as="section">
+              <h3 className="text-base font-semibold text-foreground">
                 {primary.name} over time
               </h3>
               <p className="mb-2 text-xs text-muted">{primary.unit}</p>
@@ -191,7 +189,7 @@ function ComparePageInner() {
                   { name: nameFor(geoB), data: trendDataB, color: COLOR_B },
                 ]}
               />
-            </section>
+            </Card>
           ) : null}
         </div>
       </div>

@@ -1,4 +1,4 @@
-# SONORA ATLAS — portfolio case study outline
+# DataSON — portfolio case study outline
 
 1. Problem: fragmented Sonora statistics without geographic context.
 2. Architecture: monorepo, PostGIS lakehouse pattern, MapLibre-first UX.

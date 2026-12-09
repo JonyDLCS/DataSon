@@ -1,3 +1,5 @@
+import { ExternalLink } from 'lucide-react';
+
 type Props = {
   provenance: Record<string, unknown> | null | undefined;
 };
@@ -5,7 +7,7 @@ type Props = {
 export function DataSourceBadge({ provenance }: Props) {
   if (!provenance) {
     return (
-      <div className="rounded-md border border-dashed border-border px-2 py-1 text-[10px] text-[#6B7D96]">
+      <div className="rounded-xl border border-dashed border-border px-2 py-1 text-xs text-muted-dim">
         Source metadata unavailable
       </div>
     );
@@ -13,23 +15,16 @@ export function DataSourceBadge({ provenance }: Props) {
   const dataset = String(provenance.dataset_name ?? provenance.dataset ?? 'INEGI');
   const url = provenance.source_url as string | undefined;
   const quality = provenance.data_quality as string | undefined;
-  const qualityLabel =
-    quality === 'demo_estimate'
-      ? 'Demo estimate'
-      : quality === 'inegi'
-        ? 'INEGI'
-        : quality === 'mixed'
-          ? 'Mixed sources'
-          : null;
+  const qualityLabel = quality === 'demo_estimate' ? 'Demo estimate' : quality === 'mixed' ? 'Mixed sources' : null;
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="ml-auto flex w-fit max-w-full flex-col items-end gap-1">
       {qualityLabel ? (
         <span
           className={
             quality === 'demo_estimate'
-              ? 'rounded border border-amber/40 bg-amber/10 px-2 py-0.5 text-[10px] text-amber'
-              : 'rounded border border-cyan/30 bg-cyan/10 px-2 py-0.5 text-[10px] text-cyan'
+              ? 'rounded-lg border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs text-warning'
+              : 'rounded-lg border border-accent/30 bg-accent/10 px-2 py-0.5 text-xs text-accent-text'
           }
         >
           {qualityLabel}
@@ -39,9 +34,10 @@ export function DataSourceBadge({ provenance }: Props) {
         href={url ?? '#'}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-2 rounded-md border border-border bg-elevated px-2 py-1 text-[10px] text-cyan hover:border-cyan/50"
+        className="inline-flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-border bg-panel/90 px-2 py-1 text-xs text-accent-text backdrop-blur hover:border-accent/50"
       >
-        Source: {dataset}
+        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+        <span className="min-w-0 truncate">Source: {dataset}</span>
       </a>
     </div>
   );

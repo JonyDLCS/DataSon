@@ -6,7 +6,7 @@ function Bone({ className }: { className?: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
-      className={`rounded-md bg-elevated ${className ?? ''}`}
+      className={`rounded-xl bg-elevated ${className ?? ''}`}
       animate={reduce ? undefined : { opacity: [0.5, 0.85, 0.5] }}
       transition={{ duration: 1.4, repeat: Infinity }}
     />
@@ -15,7 +15,7 @@ function Bone({ className }: { className?: string }) {
 
 export function MapSkeleton() {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 bg-obsidian p-6">
+    <div className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6">
       <Bone className="h-8 w-48" />
       <Bone className="h-4 w-64" />
       <p className="text-xs text-muted">Loading map…</p>

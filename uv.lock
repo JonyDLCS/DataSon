@@ -18,7 +18,7 @@ members = [
     "atlas-db",
     "data-platform",
     "sonora-api",
-    "sonora-atlas",
+    "datason",
 ]
 
 [[package]]
@@ -1536,7 +1536,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "sonora-atlas"
+name = "datason"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
