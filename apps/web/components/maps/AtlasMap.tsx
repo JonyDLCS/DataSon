@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapGL, { Layer, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ChoroplethSeriesResponse } from '@/lib/api';
-import { colorForValueScaled } from '@/lib/scales';
+import { colorForValueScaled, heightScale } from '@/lib/scales';
 import type { AtlasViewMode } from '@/lib/useAtlasParams';
 import { DeckExtrusionOverlay } from '@/components/maps/DeckExtrusionOverlay';
 import { numericValuesForPeriod, valuesForPeriod } from '@/lib/atlas-data';
@@ -88,6 +88,20 @@ export function AtlasMap({
   const breaks = useMemo(() => series?.class_breaks ?? [0], [series?.class_breaks]);
   const paletteKey = series?.indicator.palette_key ?? 'population_density';
 
+  const extrusionHeight = useMemo(() => {
+    let max = 0;
+    heightValuesByCode.forEach((value) => {
+      if (value != null && value > max) max = value;
+    });
+    const expr: unknown[] = ['match', ['get', 'code']];
+    heightValuesByCode.forEach((value, code) => {
+      expr.push(code, heightScale(value, max));
+    });
+    if (expr.length === 2) return 0;
+    expr.push(0);
+    return expr;
+  }, [heightValuesByCode]);
+
   const paintColor = useMemo(() => {
     const entries = [...valueByCode.entries()];
     if (!entries.length) return ndFill;
@@ -99,8 +113,7 @@ export function AtlasMap({
     return matchExpr;
   }, [valueByCode, breaks, paletteKey, theme, ndFill]);
 
-  const useDeck = viewMode !== 'flat';
-  const fillOpacity = useDeck ? 0.05 : 0.78;
+  const useDeck = viewMode === 'columns';
 
   const onClick = useCallback(
     (e: MapLayerMouseEvent) => {
@@ -234,7 +247,8 @@ export function AtlasMap({
           useDeck && showData
             ? undefined
             : [
-                ...(showData ? ['muni-fill'] : []),
+                ...(showData && viewMode === 'flat' ? ['muni-fill'] : []),
+                ...(showData && viewMode === 'extruded' ? ['muni-extrusion'] : []),
                 ...(showBoundaries ? ['muni-line'] : []),
               ]
         }
@@ -254,10 +268,21 @@ export function AtlasMap({
           <Layer
             id="muni-fill"
             type="fill"
-            layout={{ visibility: showData && !useDeck ? 'visible' : 'none' }}
+            layout={{ visibility: showData && viewMode === 'flat' ? 'visible' : 'none' }}
             paint={{
               'fill-color': (Array.isArray(paintColor) ? paintColor : ndFill) as never,
-              'fill-opacity': fillOpacity,
+              'fill-opacity': 0.78,
+            }}
+          />
+          <Layer
+            id="muni-extrusion"
+            type="fill-extrusion"
+            layout={{ visibility: showData && viewMode === 'extruded' ? 'visible' : 'none' }}
+            paint={{
+              'fill-extrusion-color': (Array.isArray(paintColor) ? paintColor : ndFill) as never,
+              'fill-extrusion-height': extrusionHeight as never,
+              'fill-extrusion-base': 0,
+              'fill-extrusion-opacity': 0.9,
             }}
           />
           <Layer
