@@ -6,7 +6,6 @@ from functools import wraps
 from typing import Any
 
 from flask import Response, jsonify, make_response, request
-
 from sonora_api.extensions import cache
 
 
@@ -86,7 +85,7 @@ def cache_successful(timeout: int = 300):
 
             result = fn(*args, **kwargs)
             if isinstance(result, tuple):
-                body, status = result[0], result[1]
+                status = result[1]
                 if status and status >= 400:
                     return result
                 cache.set(cache_key, result, timeout=timeout)

@@ -203,7 +203,9 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE MATERIALIZED VIEW mv_current_observations AS
-        SELECT DISTINCT ON (o.indicator_id, o.geography_id, o.period_start, o.period_end, o.dimensions_key)
+        SELECT DISTINCT ON (
+            o.indicator_id, o.geography_id, o.period_start, o.period_end, o.dimensions_key
+        )
             o.id,
             o.indicator_id,
             o.geography_id,

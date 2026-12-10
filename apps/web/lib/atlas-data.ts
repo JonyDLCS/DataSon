@@ -1,8 +1,10 @@
 import { fetchJson } from '@/lib/api';
 import type { ChoroplethSeriesResponse, IndicatorSummary } from '@/lib/api';
 
+const BOUNDARIES_URL = '/geography/sonora-municipalities-2024-v1.geojson';
+
 export const queryKeys = {
-  boundaries: (edition: string) => ['boundaries', edition] as const,
+  boundaries: ['boundaries', BOUNDARIES_URL] as const,
   series: (indicator: string) => ['choropleth-series', indicator] as const,
   indicators: ['indicators'] as const,
   municipalities: ['municipalities'] as const,
@@ -10,10 +12,12 @@ export const queryKeys = {
     ['observations', indicator, geo] as const,
 };
 
-export async function loadBoundaries(edition = '2024') {
-  return fetchJson<GeoJSON.FeatureCollection>(
-    `/geographies/boundaries?type=municipality&edition=${edition}`
-  );
+export async function loadBoundaries(): Promise<GeoJSON.FeatureCollection> {
+  const response = await fetch(BOUNDARIES_URL);
+  if (!response.ok) {
+    throw new Error('Could not load municipal outlines. Try reloading the page.');
+  }
+  return response.json();
 }
 
 export async function loadChoroplethSeries(indicator: string) {

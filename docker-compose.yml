@@ -30,11 +30,13 @@ services:
       timeout: 5s
       retries: 10
 
-  # Runs once per `up`: migrations, catalog, and data if the database is empty.
+  # Runs once per `up`: migrations, catalog, and repair of demo boundaries.
   init:
     <<: *api-image
     command: ["python", "infrastructure/docker/bootstrap.py"]
-    environment: *api-env
+    environment:
+      <<: *api-env
+      ATLAS_BOUNDARIES_PATH: ${ATLAS_BOUNDARIES_PATH:-}
     volumes:
       - ./data:/app/data:ro
     depends_on:

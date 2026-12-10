@@ -47,9 +47,9 @@ export function AtlasExplorer({
   const [sheetOpen, setSheetOpen] = useState(false);
   const resetRef = useRef<(() => void) | null>(null);
 
-  const { data: boundaries, isLoading: boundsLoading } = useQuery({
-    queryKey: queryKeys.boundaries('2024'),
-    queryFn: () => loadBoundaries('2024'),
+  const { data: boundaries, isLoading: boundsLoading, error: boundariesError } = useQuery({
+    queryKey: queryKeys.boundaries,
+    queryFn: loadBoundaries,
     staleTime: Infinity,
   });
 
@@ -251,9 +251,9 @@ export function AtlasExplorer({
           </div>
         </aside>
 
-        {error ? (
+        {boundariesError || error ? (
           <div className="absolute bottom-4 left-1/2 z-20 max-w-sm -translate-x-1/2 rounded-panel border border-warning/40 bg-panel px-3 py-2 text-xs text-warning">
-            {(error as Error).message} — start the API and load data pipelines.
+            {boundariesError?.message ?? (error as Error).message}
           </div>
         ) : null}
       </div>

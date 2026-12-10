@@ -21,7 +21,7 @@
 
 ## Post-deploy checklist
 
-1. Run Alembic migrations against flexible server.
-2. Execute boundaries + population jobs, then domain pipelines.
+1. Run `python infrastructure/docker/bootstrap.py` as a one-off job with the API image and the production `DATABASE_URL`. It applies migrations, loads the bundled municipal GeoJSON, replaces demo boundaries if present, and seeds population if needed.
+2. Execute the remaining domain pipelines.
 3. Enable Martin tile profile in Compose or deploy MapLibre Martin container for vector tiles.
-4. Verify `/health` and choropleth latency under 500 ms with Flask-Caching enabled.
+4. Verify `/health`, the municipal outlines in `/atlas`, and choropleth latency under 500 ms with Flask-Caching enabled.

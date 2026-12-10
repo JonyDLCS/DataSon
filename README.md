@@ -21,7 +21,7 @@ docker compose up --build
 
 Open [http://localhost:3000/atlas](http://localhost:3000/atlas). The API is also reachable at [http://localhost:5000/swagger-ui](http://localhost:5000/swagger-ui).
 
-On start-up the `init` service applies migrations and seeds the catalog. If the database is empty it also loads boundaries (from `data/raw/sonora_municipios.geojson` when that file exists, otherwise the demo grid) and population. A database that already has data is left as it is.
+On start-up the `init` service applies migrations, seeds the catalog, and loads Sonora's municipal boundaries if they are missing or were seeded with the demo grid. The API image includes `database/seeds/sonora_municipios.geojson`. The import prefers `data/raw/sonora_municipios.geojson` when mounted, and `ATLAS_BOUNDARIES_PATH` can specify a different path inside the container. The population seed only runs when there are no observations.
 
 - Stop: `docker compose down` (add `-v` to also delete the database volume).
 - After changing code: `docker compose up --build` again. The containers run production builds, so there is no hot reload.
@@ -38,8 +38,8 @@ docker compose up -d db
 uv sync
 uv run alembic -c database/alembic.ini upgrade head
 uv run atlas-data run seed-catalog
-uv run atlas-data run boundaries --use-demo
-# or real boundaries: uv run atlas-data run boundaries --source-path ./data/raw/marco_2024.zip
+uv run atlas-data run boundaries
+# or use a specific file: uv run atlas-data run boundaries --source-path ./data/raw/marco_2024.zip
 uv run atlas-data run population
 ```
 
@@ -58,6 +58,7 @@ Open [http://localhost:3000/atlas](http://localhost:3000/atlas).
 ## Documentation
 
 - [Architecture ADRs](docs/adr/)
+- [Vercel, Render, and Neon deployment](infrastructure/deployment/SETUP.md#vercel-render-and-neon-production)
 - [Data dictionary](docs/data-dictionary/)
 - [Data sources](docs/sources/)
 

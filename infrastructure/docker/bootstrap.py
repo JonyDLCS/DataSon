@@ -1,7 +1,7 @@
 """One-shot start-up job for Docker Compose.
 
-Applies migrations, seeds the catalog, and loads boundaries and population
-only when the database has none, so an existing database is never overwritten.
+Applies migrations, seeds the catalog, replaces demo boundaries with real
+boundaries, and loads population when the database has no observations.
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ import os
 import subprocess
 from pathlib import Path
 
+from data_platform.pipelines.boundaries import BOUNDARIES_EDITION, DEMO_BOUNDARIES_URI
 from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
-REAL_BOUNDARIES = ROOT / "data" / "raw" / "sonora_municipios.geojson"
 
 
 def run(*cmd: str) -> None:
@@ -22,28 +22,44 @@ def run(*cmd: str) -> None:
 
 
 def main() -> None:
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is required to initialize the database.")
+
     run("alembic", "-c", "database/alembic.ini", "upgrade", "head")
     run("atlas-data", "run", "seed-catalog")
 
-    engine = create_engine(os.environ["DATABASE_URL"])
+    engine = create_engine(database_url)
     with engine.connect() as conn:
-        boundaries = conn.execute(
-            text("SELECT count(*) FROM geography_versions WHERE geom IS NOT NULL")
-        ).scalar()
+        boundaries, demo_boundaries = conn.execute(
+            text(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM geography_versions gv
+                    JOIN geographies g ON g.id = gv.geography_id
+                    WHERE gv.edition = :edition AND gv.geom IS NOT NULL
+                        AND g.geography_type = 'municipality' AND g.code LIKE '26%'
+                ), EXISTS (
+                    SELECT 1 FROM dataset_versions dv
+                    JOIN datasets d ON d.id = dv.dataset_id
+                    WHERE d.code = 'inegi_marco_geoestadistico'
+                        AND dv.version = :edition AND dv.raw_uri = :demo_uri
+                )
+                """
+            ),
+            {"edition": BOUNDARIES_EDITION, "demo_uri": DEMO_BOUNDARIES_URI},
+        ).one()
         observations = conn.execute(text("SELECT count(*) FROM observations")).scalar()
     engine.dispose()
 
-    if boundaries:
-        print(f"Boundaries already loaded ({boundaries}); skipping.", flush=True)
+    if boundaries and not demo_boundaries:
+        print("Municipal boundaries already loaded; skipping.", flush=True)
     else:
-        source = os.getenv("ATLAS_BOUNDARIES_PATH") or (
-            str(REAL_BOUNDARIES) if REAL_BOUNDARIES.exists() else ""
-        )
+        command = ["atlas-data", "run", "boundaries", "--edition", BOUNDARIES_EDITION]
+        source = os.getenv("ATLAS_BOUNDARIES_PATH")
         if source:
-            run("atlas-data", "run", "boundaries", "--source-path", source)
-        else:
-            print("No boundary file in data/raw; loading the demo grid.", flush=True)
-            run("atlas-data", "run", "boundaries", "--use-demo")
+            command.extend(["--source-path", source])
+        run(*command)
 
     if observations:
         print(f"Observations already loaded ({observations}); skipping.", flush=True)

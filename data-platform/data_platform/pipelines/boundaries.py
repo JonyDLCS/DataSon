@@ -19,7 +19,11 @@ from data_platform.validations.core import ValidationReport, flag
 from shapely.geometry import box
 from sqlalchemy import select, text
 
-DATA_ROOT = Path(__file__).resolve().parents[3] / "data"
+ROOT = Path(__file__).resolve().parents[3]
+LOCAL_BOUNDARIES = ROOT / "data" / "raw" / "sonora_municipios.geojson"
+BUNDLED_BOUNDARIES = ROOT / "database" / "seeds" / "sonora_municipios.geojson"
+BOUNDARIES_EDITION = "2024"
+DEMO_BOUNDARIES_URI = "demo://grid"
 SONORA_STATE_CODE = "26"
 EXPECTED_MUNICIPALITIES = 72
 
@@ -101,8 +105,10 @@ SONORA_MUNICIPALITIES = [
 
 
 def _load_municipalities(source_path: Path | None) -> gpd.GeoDataFrame:
-    if source_path and source_path.exists():
+    if source_path is not None:
         path = source_path
+        if not path.is_file():
+            raise typer.BadParameter(f"Boundary file not found: {path}", param_hint="--source-path")
         if path.suffix.lower() == ".zip":
             with zipfile.ZipFile(path) as zf:
                 shp = next(n for n in zf.namelist() if n.lower().endswith(".shp"))
@@ -148,35 +154,39 @@ def _normalize_columns(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
 
 
 def run(
-    edition: str = "2024",
+    edition: str = BOUNDARIES_EDITION,
     source_path: str | None = None,
     use_demo: bool = False,
 ) -> None:
-    session_factory = create_session_factory()
-    session = session_factory()
-    seed_catalog(session)
-
-    report = ValidationReport(dataset="inegi_marco_geoestadistico")
-    raw_path = Path(source_path) if source_path else None
     if use_demo:
         raw_path = None
+    elif source_path is not None:
+        raw_path = Path(source_path)
+    else:
+        raw_path = LOCAL_BOUNDARIES if LOCAL_BOUNDARIES.is_file() else BUNDLED_BOUNDARIES
 
     gdf = _normalize_columns(_load_municipalities(raw_path))
-    gdf = gdf[gdf["CVEGEO"].str.startswith("26")]
+    gdf = gdf[gdf["CVEGEO"].str.startswith(SONORA_STATE_CODE)]
+    report = ValidationReport(dataset="inegi_marco_geoestadistico")
     report.rows_processed = len(gdf)
 
     if len(gdf) != EXPECTED_MUNICIPALITIES:
-        flag(report, "geographic", f"Expected {EXPECTED_MUNICIPALITIES} municipalities, got {len(gdf)}")
+        flag(
+            report,
+            "geographic",
+            f"Expected {EXPECTED_MUNICIPALITIES} municipalities, got {len(gdf)}",
+        )
 
+    session_factory = create_session_factory()
+    session = session_factory()
+    seed_catalog(session)
     dataset = session.scalar(select(Dataset).where(Dataset.code == "inegi_marco_geoestadistico"))
     if not dataset:
         raise RuntimeError("Dataset inegi_marco_geoestadistico missing; run seed-catalog first.")
     run_row = start_pipeline_run(session, "boundaries", dataset.id)
 
-    checksum = None
-    raw_uri = str(raw_path) if raw_path else "demo://grid"
-    if raw_path and raw_path.exists():
-        checksum = sha256_file(raw_path)
+    checksum = sha256_file(raw_path) if raw_path else None
+    raw_uri = str(raw_path) if raw_path else DEMO_BOUNDARIES_URI
     version = ensure_dataset_version(
         session,
         "inegi_marco_geoestadistico",
@@ -185,6 +195,8 @@ def run(
         checksum,
         geography_edition=edition,
     )
+    version.raw_uri = raw_uri
+    version.checksum = checksum
 
     state = session.scalar(
         select(Geography).where(

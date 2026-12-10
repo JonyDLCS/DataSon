@@ -19,3 +19,15 @@ Atlas route size now includes deck.gl, map, and chart code in the main client bu
 - Boundaries fetched once per session (`staleTime: Infinity`).
 - Choropleth data: one `/map/choropleth/series` request per indicator; period scrubbing is client-side.
 - API responses: `Cache-Control`, `ETag` (304), gzip via `flask-compress`.
+
+## Static municipal outlines
+
+Local production builds, December 10, 2026. Ten first visits per build in fresh Chrome contexts, alternating the order after a warm-up. Both builds used the same local Flask API and PostGIS database, the flat map with population density for 2020, and a fixed basemap style to remove external tile timing from the comparison.
+
+| Metric | Before | Static outlines |
+| --- | ---: | ---: |
+| Median navigation to first municipality hover result | 2,671 ms | 2,392 ms |
+| Median outline request duration | 243 ms | 153 ms |
+| Compressed outline response body | 169,870 bytes | 144,798 bytes |
+
+The first hover result confirms that MapLibre can render and pick a municipality. The browser still requested the indicator series from `/api/v1/map/choropleth/series` on every measured visit. The outline request now goes to the versioned static asset, with a one-year immutable cache lifetime. These timings are from the local stack, with production CDN and network timings pending.

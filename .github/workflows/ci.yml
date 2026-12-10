@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -31,10 +34,31 @@ jobs:
           enable-cache: true
       - run: uv sync --all-packages
       - run: uv run alembic -c database/alembic.ini upgrade head
-      - run: uv run atlas-data run seed-catalog
       - run: uv run atlas-data run boundaries --use-demo
       - run: uv run atlas-data run population
-      - run: uv run ruff check database data-platform apps/api
+      - name: Replace demo boundaries
+        run: uv run python infrastructure/docker/bootstrap.py
+      - name: Verify municipal contours
+        run: |
+          uv run python - <<'PY'
+          from shapely import get_num_coordinates
+          from shapely.geometry import shape
+          from sonora_api.app import create_app
+
+          response = create_app().test_client().get("/api/v1/geographies/boundaries")
+          assert response.status_code == 200, response.status_code
+          features = response.json["features"]
+          assert {feature["properties"]["code"] for feature in features} == {
+              f"26{i:03d}" for i in range(1, 73)
+          }
+          assert all(get_num_coordinates(shape(feature["geometry"])) > 5 for feature in features)
+          PY
+      - name: Verify the bundled atlas GeoJSON
+        run: |
+          git ls-files --error-unmatch apps/web/public/geography/sonora-municipalities-2024-v1.geojson
+          uv run python scripts/build_atlas_boundaries.py
+          git diff --exit-code -- apps/web/public/geography
+      - run: uv run ruff check database data-platform apps/api infrastructure/docker/bootstrap.py scripts/build_atlas_boundaries.py
       - run: uv run pytest
 
   web:
@@ -54,3 +78,24 @@ jobs:
         working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
+
+  update-neon:
+    name: Update production Neon database
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DATASON_DEPLOY_NEON == 'true'
+    needs: [python, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: datason-neon-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-packages --no-dev
+      - name: Apply migrations and update boundaries
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: uv run --no-sync python infrastructure/docker/bootstrap.py

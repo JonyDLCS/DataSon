@@ -23,7 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from atlas_db.base import Base
 
 
-class ObservationStatus(str, enum.Enum):
+class ObservationStatus(enum.StrEnum):
     OBSERVED = "observed"
     ESTIMATED = "estimated"
     DERIVED = "derived"

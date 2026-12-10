@@ -16,7 +16,7 @@ target_metadata = Base.metadata
 
 url = os.getenv("DATABASE_URL")
 if url:
-    config.set_main_option("sqlalchemy.url", url)
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:

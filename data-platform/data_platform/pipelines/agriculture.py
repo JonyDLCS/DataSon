@@ -15,7 +15,8 @@ def run(source_csv: str | None = None) -> None:
     path = Path(source_csv) if source_csv else None
     if not path or not path.exists():
         typer.secho(
-            f"Agriculture pipeline requires a SIAP CSV (--source-path). Download from {SIAP_URL_HINT}",
+            "Agriculture pipeline requires a SIAP CSV (--source-path). "
+            f"Download from {SIAP_URL_HINT}",
             fg=typer.colors.YELLOW,
         )
         raise typer.Exit(code=1)

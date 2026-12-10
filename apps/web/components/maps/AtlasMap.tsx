@@ -229,9 +229,6 @@ export function AtlasMap({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 bg-background p-6 text-center text-sm text-muted">
         <p>No municipal boundaries loaded.</p>
-        <p className="text-xs text-muted-dim">
-          Run: uv run atlas-data run boundaries --source-path data/raw/sonora_municipios.geojson
-        </p>
       </div>
     );
   }
