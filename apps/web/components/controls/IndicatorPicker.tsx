@@ -5,7 +5,7 @@ import { Command } from 'cmdk';
 import { ChevronDown } from 'lucide-react';
 import type { IndicatorSummary } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys, loadChoroplethSeries } from '@/lib/atlas-data';
+import { indicatorSeriesQuery } from '@/lib/atlas-data';
 
 type Props = {
   indicators: IndicatorSummary[];
@@ -20,23 +20,22 @@ export function IndicatorPicker({ indicators, value, onChange }: Props) {
   const domains = useMemo(() => [...new Set(indicators.map((i) => i.domain))], [indicators]);
 
   const prefetch = (code: string) => {
-    void qc.prefetchQuery({
-      queryKey: queryKeys.series(code),
-      queryFn: () => loadChoroplethSeries(code),
-    });
+    void qc.prefetchQuery(indicatorSeriesQuery(code));
   };
 
   return (
     <div className="relative">
       <button
         type="button"
+        disabled={!indicators.length}
         onClick={() => setOpen((o) => !o)}
-        onMouseEnter={() => prefetch(value)}
         className="flex w-full items-center justify-between rounded-xl border border-border bg-elevated/80 px-3 py-2.5 text-left text-sm transition-colors hover:bg-elevated"
       >
         <div className="min-w-0">
           <p className="text-xs text-muted">Indicator</p>
-          <p className="truncate font-medium text-foreground">{selected?.name ?? value}</p>
+          <p className="truncate font-medium text-foreground">
+            {selected?.name ?? value.replaceAll('_', ' ')}
+          </p>
           {selected ? (
             <p className="text-[10px] text-muted-dim">
               {selected.unit} · {selected.available_periods[0]}–

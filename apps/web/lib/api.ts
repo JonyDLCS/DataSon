@@ -7,6 +7,12 @@ function resolveApiUrl(path: string): string {
   return `/api/v1${normalized}`;
 }
 
+export class ApiRequestError extends Error {
+  constructor(path: string, readonly status: number) {
+    super(`API ${path} failed: ${status}`);
+  }
+}
+
 export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const isServer = typeof window === 'undefined';
   const res = await fetch(resolveApiUrl(path), {
@@ -15,7 +21,7 @@ export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T>
     ...(isServer ? { next: { revalidate: 60 } } : {}),
   });
   if (!res.ok) {
-    throw new Error(`API ${path} failed: ${res.status}`);
+    throw new ApiRequestError(path, res.status);
   }
   return res.json() as Promise<T>;
 }

@@ -1,4 +1,5 @@
-import { fetchJson } from '@/lib/api';
+import { queryOptions } from '@tanstack/react-query';
+import { ApiRequestError, fetchJson } from '@/lib/api';
 import type { ChoroplethSeriesResponse, IndicatorSummary } from '@/lib/api';
 
 const BOUNDARIES_URL = '/geography/sonora-municipalities-2024-v1.geojson';
@@ -7,12 +8,16 @@ export const queryKeys = {
   boundaries: ['boundaries', BOUNDARIES_URL] as const,
   series: (indicator: string) => ['choropleth-series', indicator] as const,
   indicators: ['indicators'] as const,
-  municipalities: ['municipalities'] as const,
   observations: (indicator: string, geo: string) =>
     ['observations', indicator, geo] as const,
 };
 
-export async function loadBoundaries(): Promise<GeoJSON.FeatureCollection> {
+type MunicipalityBoundaries = GeoJSON.FeatureCollection<
+  GeoJSON.Polygon | GeoJSON.MultiPolygon,
+  { code: string; name: string; centroid: GeoJSON.Point }
+>;
+
+export async function loadBoundaries(): Promise<MunicipalityBoundaries> {
   const response = await fetch(BOUNDARIES_URL);
   if (!response.ok) {
     throw new Error('Could not load municipal outlines. Try reloading the page.');
@@ -20,17 +25,31 @@ export async function loadBoundaries(): Promise<GeoJSON.FeatureCollection> {
   return response.json();
 }
 
-export async function loadChoroplethSeries(indicator: string) {
-  return fetchJson<ChoroplethSeriesResponse>(`/map/choropleth/series?indicator=${indicator}`);
+const liveQuery = {
+  retry: (failures: number, error: Error) =>
+    failures < 2 &&
+    (!(error instanceof ApiRequestError) || error.status >= 500 || error.status === 408 || error.status === 429),
+  retryDelay: (attempt: number) => (attempt === 0 ? 5_000 : 15_000),
+};
+
+function fetchLive<T>(path: string, signal: AbortSignal) {
+  return fetchJson<T>(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
 }
 
-export async function loadIndicators() {
-  return fetchJson<IndicatorSummary[]>('/indicators');
-}
+export const indicatorCatalogQuery = queryOptions({
+  ...liveQuery,
+  queryKey: queryKeys.indicators,
+  queryFn: ({ signal }) => fetchLive<IndicatorSummary[]>('/indicators', signal),
+});
 
-export async function loadMunicipalities() {
-  return fetchJson<Array<{ code: string; name: string }>>('/geographies?type=municipality');
-}
+export const indicatorSeriesQuery = (indicator: string) => queryOptions({
+  ...liveQuery,
+  queryKey: queryKeys.series(indicator),
+  queryFn: ({ signal }) => fetchLive<ChoroplethSeriesResponse>(
+    `/map/choropleth/series?indicator=${encodeURIComponent(indicator)}`,
+    signal,
+  ),
+});
 
 export function valuesForPeriod(
   series: ChoroplethSeriesResponse | undefined,

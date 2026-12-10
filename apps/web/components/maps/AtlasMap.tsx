@@ -26,7 +26,7 @@ export type HoverInfo = {
 type Props = {
   boundaries: GeoJSON.FeatureCollection;
   series: ChoroplethSeriesResponse | null;
-  heightSeries?: ChoroplethSeriesResponse | null;
+  heightSeries: ChoroplethSeriesResponse | null;
   period: string;
   viewMode: AtlasViewMode;
   selectedCode?: string | null;
@@ -69,9 +69,8 @@ export function AtlasMap({
 
   const valueByCode = useMemo(() => valuesForPeriod(series ?? undefined, period), [series, period]);
   const heightByCode = useMemo(() => {
-    const src = heightSeries ?? series;
-    return valuesForPeriod(src ?? undefined, period);
-  }, [heightSeries, series, period]);
+    return valuesForPeriod(heightSeries ?? undefined, period);
+  }, [heightSeries, period]);
 
   const colorByCode = useMemo(() => {
     const m = new Map<string, number | null>();
@@ -196,7 +195,7 @@ export function AtlasMap({
   }, [mapStyle, applyViewMode]);
 
   useEffect(() => {
-    if (!flyToCode) return;
+    if (!flyToCode || !styleLoaded) return;
     const map = mapRef.current?.getMap();
     const feature = boundaries.features.find((f) => f.properties?.code === flyToCode);
     const centroid = feature?.properties?.centroid as { coordinates: [number, number] } | undefined;
@@ -208,7 +207,7 @@ export function AtlasMap({
         essential: true,
       });
     }
-  }, [flyToCode, boundaries.features]);
+  }, [flyToCode, boundaries.features, styleLoaded]);
 
   const boundariesKey = useMemo(() => {
     return `${boundaries.features.length}|${viewMode}|${theme}`;
@@ -224,17 +223,14 @@ export function AtlasMap({
     };
   }, [resetRef]);
 
-  const empty = boundaries.features.length === 0;
-  if (empty) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 bg-background p-6 text-center text-sm text-muted">
-        <p>No municipal boundaries loaded.</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative h-full w-full">
+    <div
+      className="relative h-full w-full"
+      data-map-mode={viewMode}
+      data-map-period={period}
+      data-map-indicator={series?.indicator.code}
+      data-map-height-indicator={viewMode === 'flat' ? undefined : heightSeries?.indicator.code}
+    >
       <MapGL
         ref={mapRef}
         initialViewState={INITIAL_VIEW}

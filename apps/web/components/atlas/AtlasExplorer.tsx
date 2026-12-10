@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import type { IndicatorSummary } from '@/lib/api';
 import { AppShell } from '@/components/layout/AppShell';
 import { IndicatorPicker } from '@/components/controls/IndicatorPicker';
 import { TimeSlider } from '@/components/controls/TimeSlider';
@@ -16,8 +15,8 @@ import type { HoverInfo } from '@/components/maps/AtlasMap';
 import { useAtlasParams } from '@/lib/useAtlasParams';
 import {
   loadBoundaries,
-  loadChoroplethSeries,
-  loadMunicipalities,
+  indicatorCatalogQuery,
+  indicatorSeriesQuery,
   queryKeys,
 } from '@/lib/atlas-data';
 import { ViewModeControl } from '@/components/controls/ViewModeControl';
@@ -33,11 +32,9 @@ const AtlasMap = dynamic(() => import('@/components/maps/AtlasMap').then((m) => 
   loading: () => <MapSkeleton />,
 });
 
-export function AtlasExplorer({
-  initialIndicators,
-}: {
-  initialIndicators: IndicatorSummary[];
-}) {
+const EMPTY_BOUNDARIES: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+export function AtlasExplorer() {
   const { params, setParams } = useAtlasParams();
   const { indicator, period, geo, mode, heightIndicator } = params;
 
@@ -47,34 +44,36 @@ export function AtlasExplorer({
   const [sheetOpen, setSheetOpen] = useState(false);
   const resetRef = useRef<(() => void) | null>(null);
 
-  const { data: boundaries, isLoading: boundsLoading, error: boundariesError } = useQuery({
+  const boundariesQuery = useQuery({
     queryKey: queryKeys.boundaries,
     queryFn: loadBoundaries,
     staleTime: Infinity,
   });
 
-  const { data: series, isLoading: seriesLoading, error } = useQuery({
-    queryKey: queryKeys.series(indicator),
-    queryFn: () => loadChoroplethSeries(indicator),
-  });
+  const catalogQuery = useQuery(indicatorCatalogQuery);
+  const seriesQuery = useQuery(indicatorSeriesQuery(indicator));
+  const { data: boundaries } = boundariesQuery;
+  const { data: indicators = [] } = catalogQuery;
+  const { data: series } = seriesQuery;
 
   const heightCode = heightIndicator ?? indicator;
-  const { data: heightSeries } = useQuery({
-    queryKey: queryKeys.series(heightCode),
-    queryFn: () => loadChoroplethSeries(heightCode),
-    enabled: heightCode !== indicator,
+  const separateHeight = heightCode !== indicator;
+  const heightQuery = useQuery({
+    ...indicatorSeriesQuery(heightCode),
+    enabled: separateHeight,
   });
+  const heightSeries = separateHeight ? heightQuery.data : series;
+  const viewMode = series?.periods.includes(period) && heightSeries?.periods.includes(period)
+    ? mode
+    : 'flat';
 
-  const { data: municipalities = [] } = useQuery({
-    queryKey: queryKeys.municipalities,
-    queryFn: loadMunicipalities,
-    staleTime: Infinity,
-  });
-
-  const selectedIndicator = useMemo(
-    () => initialIndicators.find((i) => i.code === indicator),
-    [initialIndicators, indicator]
+  const municipalities = useMemo(
+    () => boundaries?.features.map(({ properties: { code, name } }) => ({ code, name })) ?? [],
+    [boundaries]
   );
+  const geographyName = municipalities.find((municipality) => municipality.code === geo)?.name;
+
+  const selectedIndicator = indicators.find((i) => i.code === indicator);
 
   const periods = useMemo(
     () =>
@@ -85,23 +84,26 @@ export function AtlasExplorer({
   );
 
   useEffect(() => {
-    if (periods.length && !periods.includes(period)) {
-      setParams({ period: periods[periods.length - 1] });
+    const available = series?.periods;
+    if (available?.length && !available.includes(period)) {
+      setParams({ period: available[available.length - 1] });
     }
-  }, [periods, period, setParams]);
+  }, [series, period, setParams]);
 
   useEffect(() => {
     if (geo) setSheetOpen(true);
   }, [geo]);
 
-  const loading = boundsLoading || seriesLoading;
+  const queries = [boundariesQuery, catalogQuery, seriesQuery, ...(separateHeight ? [heightQuery] : [])];
+  const failed = queries.filter((query) => query.isError && !query.isFetching);
+  const loading = queries.some((query) => query.isFetching);
 
   const panelContent = (
     <div className="flex flex-col gap-4">
       <DataSourceBadge provenance={series?.metadata?.provenance ?? null} />
       <MunicipalityPanel
         geographyCode={geo}
-        geographyName={series?.geographies.find((g) => g.code === geo)?.name}
+        geographyName={geographyName ?? series?.geographies.find((g) => g.code === geo)?.name}
         series={series ?? null}
         period={period}
         hoverCode={hoverCode}
@@ -146,29 +148,25 @@ export function AtlasExplorer({
     <AppShell>
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0">
-          {boundaries ? (
-            <AtlasMap
-              boundaries={boundaries}
-              series={series ?? null}
-              heightSeries={heightSeries ?? series ?? null}
-              period={period}
-              viewMode={mode}
-              selectedCode={geo}
-              hoverCode={hoverCode}
-              flyToCode={flyToCode}
-              showData
-              showBoundaries
-              onSelect={(code) => {
-                setParams({ geo: code });
-                if (code) setSheetOpen(true);
-              }}
-                onHover={setHoverInfo}
-                onHoverCode={setHoverCode}
-                resetRef={resetRef}
-              />
-          ) : (
-            <MapSkeleton />
-          )}
+          <AtlasMap
+            boundaries={boundaries ?? EMPTY_BOUNDARIES}
+            series={series ?? null}
+            heightSeries={heightSeries ?? null}
+            period={period}
+            viewMode={viewMode}
+            selectedCode={geo}
+            hoverCode={hoverCode}
+            flyToCode={flyToCode}
+            showData
+            showBoundaries
+            onSelect={(code) => {
+              setParams({ geo: code });
+              if (code) setSheetOpen(true);
+            }}
+            onHover={setHoverInfo}
+            onHoverCode={setHoverCode}
+            resetRef={resetRef}
+          />
         </div>
 
         {hoverInfo ? (
@@ -192,10 +190,10 @@ export function AtlasExplorer({
                 }}
               />
               <IndicatorPicker
-                indicators={initialIndicators}
+                indicators={indicators}
                 value={indicator}
                 onChange={(code) => {
-                  const ind = initialIndicators.find((i) => i.code === code);
+                  const ind = indicators.find((i) => i.code === code);
                   const p = ind?.available_periods.includes(period)
                     ? period
                     : ind?.available_periods[ind.available_periods.length - 1] ?? period;
@@ -228,7 +226,7 @@ export function AtlasExplorer({
               className="pointer-events-auto absolute right-3 top-3 z-10 max-w-[12rem] truncate rounded-panel border border-border bg-panel/90 px-3 py-2 text-xs text-accent-text shadow-float backdrop-blur-xl lg:hidden"
               onClick={() => setSheetOpen(true)}
             >
-              View {series?.geographies.find((g) => g.code === geo)?.name ?? 'selection'}
+              View {geographyName ?? 'selection'}
             </button>
           ) : null}
 
@@ -251,9 +249,16 @@ export function AtlasExplorer({
           </div>
         </aside>
 
-        {boundariesError || error ? (
-          <div className="absolute bottom-4 left-1/2 z-20 max-w-sm -translate-x-1/2 rounded-panel border border-warning/40 bg-panel px-3 py-2 text-xs text-warning">
-            {boundariesError?.message ?? (error as Error).message}
+        {failed.length > 0 ? (
+          <div role="status" className="absolute bottom-4 left-1/2 z-20 max-w-sm -translate-x-1/2 rounded-panel border border-warning/40 bg-panel px-3 py-2 text-xs text-warning">
+            {boundariesQuery.error?.message ?? 'Some indicator data is unavailable.'}{' '}
+            <button
+              type="button"
+              onClick={() => failed.forEach((query) => { void query.refetch(); })}
+              className="rounded px-1 font-semibold underline"
+            >
+              Retry
+            </button>
           </div>
         ) : null}
       </div>

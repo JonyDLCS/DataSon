@@ -1,7 +1,7 @@
 'use client';
 
 import { Drawer } from 'vaul';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 type Props = {
   children: ReactNode;
@@ -10,6 +10,18 @@ type Props = {
 };
 
 export function AtlasMobileSheet({ children, open, onOpenChange }: Props) {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(width < 1024px)');
+    const update = () => setIsMobile(mobile.matches);
+    update();
+    mobile.addEventListener('change', update);
+    return () => mobile.removeEventListener('change', update);
+  }, []);
+
+  if (!isMobile) return null;
+
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>

@@ -1,10 +1,13 @@
 import { defineConfig } from '@playwright/test';
 
+const baseURL = process.env.ATLAS_TEST_URL ?? 'http://localhost:3000';
+
 export default defineConfig({
   testDir: './e2e',
-  webServer: {
+  use: { baseURL },
+  webServer: process.env.ATLAS_TEST_URL ? undefined : {
     command: 'npm run dev',
-    url: 'http://localhost:3000',
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
 });
