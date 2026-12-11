@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import MapGL, { Layer, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre';
+import MapGL, {
+  AttributionControl, Layer, Source, type MapLayerMouseEvent, type MapRef,
+} from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ChoroplethSeriesResponse } from '@/lib/api';
 import { colorForValueScaled, heightScale } from '@/lib/scales';
@@ -113,6 +115,13 @@ export function AtlasMap({
   }, [valueByCode, breaks, paletteKey, theme, ndFill]);
 
   const useDeck = viewMode === 'columns';
+  const showGroundOutlines = showBoundaries && viewMode === 'flat';
+  const extrusionColor = [
+    'case',
+    ['==', ['get', 'code'], selectedCode ?? ''], selectionStroke,
+    ['==', ['get', 'code'], activeHover ?? ''], hoverStroke,
+    paintColor,
+  ];
 
   const onClick = useCallback(
     (e: MapLayerMouseEvent) => {
@@ -235,6 +244,7 @@ export function AtlasMap({
         ref={mapRef}
         initialViewState={INITIAL_VIEW}
         mapStyle={mapStyle}
+        attributionControl={false}
         style={{ width: '100%', height: '100%' }}
         interactiveLayerIds={
           useDeck && showData
@@ -242,7 +252,7 @@ export function AtlasMap({
             : [
                 ...(showData && viewMode === 'flat' ? ['muni-fill'] : []),
                 ...(showData && viewMode === 'extruded' ? ['muni-extrusion'] : []),
-                ...(showBoundaries ? ['muni-line'] : []),
+                ...(showGroundOutlines ? ['muni-line'] : []),
               ]
         }
         onClick={onClick}
@@ -251,6 +261,7 @@ export function AtlasMap({
         maxPitch={75}
         touchZoomRotate
       >
+        <AttributionControl position="bottom-right" compact={false} customAttribution="" />
         <Source
           key={boundariesKey}
           id="municipalities"
@@ -272,16 +283,16 @@ export function AtlasMap({
             type="fill-extrusion"
             layout={{ visibility: showData && viewMode === 'extruded' ? 'visible' : 'none' }}
             paint={{
-              'fill-extrusion-color': (Array.isArray(paintColor) ? paintColor : ndFill) as never,
+              'fill-extrusion-color': extrusionColor as never,
               'fill-extrusion-height': extrusionHeight as never,
               'fill-extrusion-base': 0,
-              'fill-extrusion-opacity': 0.9,
+              'fill-extrusion-opacity': 1,
             }}
           />
           <Layer
             id="muni-line"
             type="line"
-            layout={{ visibility: showBoundaries ? 'visible' : 'none' }}
+            layout={{ visibility: showGroundOutlines ? 'visible' : 'none' }}
             paint={{
               'line-color': [
                 'case',
@@ -311,7 +322,7 @@ export function AtlasMap({
             breaks={breaks}
             paletteKey={paletteKey}
             selectedCode={selectedCode}
-            hoverCode={activeHover}
+            hoverCode={hoverCode}
             onSelect={onSelect}
             onHover={handleDeckHover}
           />

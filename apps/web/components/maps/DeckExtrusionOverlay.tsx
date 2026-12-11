@@ -87,6 +87,8 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
     heightByCode,
     breaks,
     paletteKey,
+    selectedCode,
+    hoverCode,
     onSelect,
     onHover,
   } = props;
@@ -132,12 +134,17 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
         radius: 2500,
         elevationScale: 1,
         getPosition: (d) => d.position,
-        getFillColor: (d) => rgbaForValue(d.colorValue, breaks, paletteKey, 220, theme),
+        getFillColor: (d) => {
+          if (d.code === selectedCode || d.code === hoverCode) {
+            return hexToRgba(PALETTE.periwinkle, 255);
+          }
+          return rgbaForValue(d.colorValue, breaks, paletteKey, 255, theme);
+        },
         getElevation: (d) => heightScale(d.heightValue, maxHeight),
         transitions: { getElevation: 600, getFillColor: 400 },
         updateTriggers: {
           getElevation: [maxHeight, heightByCode],
-          getFillColor: [breaks, paletteKey, colorByCode, theme],
+          getFillColor: [breaks, paletteKey, colorByCode, theme, selectedCode, hoverCode],
         },
         ...pickHandlers,
       }),
@@ -153,6 +160,8 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
     onSelect,
     onHover,
     theme,
+    selectedCode,
+    hoverCode,
     highlightRgb,
   ]);
 
