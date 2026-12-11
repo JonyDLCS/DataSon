@@ -103,6 +103,8 @@ export function rgbaForValue(
 
 export { binIndex };
 
+export const HEIGHT_TRANSITION_MS = 600;
+
 export function heightScale(
   value: number | null | undefined,
   maxValue: number,

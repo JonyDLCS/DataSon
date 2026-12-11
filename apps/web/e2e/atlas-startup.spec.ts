@@ -12,6 +12,7 @@ const density = {
 const newIndicator = { ...density, code: 'water_access', name: 'Water access', unit: '%' };
 
 function series(indicator: IndicatorSummary): ChoroplethSeriesResponse {
+  const hermosilloValue = indicator.code === newIndicator.code ? 1 : 4;
   return {
     indicator: { ...indicator, palette_key: 'population_density' },
     periods,
@@ -20,8 +21,15 @@ function series(indicator: IndicatorSummary): ChoroplethSeriesResponse {
       code: '26030',
       name: 'Hermosillo',
       values: {
-        '2010': { value: 2, rank: 1, status: 'observed' },
-        '2020': { value: 4, rank: 1, status: 'observed' },
+        '2010': { value: hermosilloValue, rank: 1, status: 'observed' },
+        '2020': { value: hermosilloValue, rank: 1, status: 'observed' },
+      },
+    }, {
+      code: '26018',
+      name: 'Cajeme',
+      values: {
+        '2010': { value: 2, rank: 2, status: 'observed' },
+        '2020': { value: 2, rank: 2, status: 'observed' },
       },
     }],
     metadata: { provenance: null },
@@ -38,8 +46,10 @@ test.beforeEach(async ({ page }) => {
 test('draws the map and searches while the live catalog and series wait', async ({ page }) => {
   let releaseCatalog!: () => void;
   let releaseSeries!: () => void;
+  let releaseNewSeries!: () => void;
   const catalog = new Promise<void>((resolve) => { releaseCatalog = resolve; });
   const data = new Promise<void>((resolve) => { releaseSeries = resolve; });
+  const newData = new Promise<void>((resolve) => { releaseNewSeries = resolve; });
   let seriesRequests = 0;
 
   await page.route('**/api/v1/**', async (route) => {
@@ -50,6 +60,10 @@ test('draws the map and searches while the live catalog and series wait', async 
     }
     if (url.pathname.endsWith('/series')) {
       seriesRequests++;
+      if (url.searchParams.get('indicator') === newIndicator.code) {
+        await newData;
+        return route.fulfill({ json: series(newIndicator) });
+      }
       await data;
       return route.fulfill({ json: series(density) });
     }
@@ -88,6 +102,14 @@ test('draws the map and searches while the live catalog and series wait', async 
   await expect(map).toHaveAttribute('data-map-height-indicator', density.code);
   await expect(map).toHaveAttribute('data-map-period', '2010');
   expect(seriesRequests).toBe(1);
+
+  await page.getByRole('button', { name: /Indicator Population density/ }).click();
+  await page.getByRole('option', { name: /Water access/ }).click();
+  await expect(map).toHaveAttribute('data-map-mode', 'extruded');
+  await expect(map).toHaveAttribute('data-map-height-indicator', density.code);
+  releaseNewSeries();
+  await expect(map).toHaveAttribute('data-map-height-indicator', newIndicator.code);
+  await expect(map).toHaveAttribute('data-map-period', '2010');
 });
 
 test('keeps the view flat until a separate height series recovers', async ({ page }) => {
@@ -121,4 +143,16 @@ test('keeps the view flat until a separate height series recovers', async ({ pag
   await expect(map).toHaveAttribute('data-map-period', '2010');
   await expect(page).toHaveURL(/geo=26030/);
   expect(heightRequests).toBe(3);
+
+  await page.getByRole('button', { name: /Indicator Population density/ }).click();
+  await page.getByRole('option', { name: /Water access/ }).click();
+  await expect(map).toHaveAttribute('data-map-height-indicator', newIndicator.code);
+  await expect(page).not.toHaveURL(/heightIndicator=/);
+
+  await page.getByRole('button', { name: /Indicator Water access/ }).click();
+  await page.getByRole('option', { name: /Population density/ }).click();
+  await expect(map).toHaveAttribute('data-map-indicator', density.code);
+  await expect(map).toHaveAttribute('data-map-height-indicator', density.code);
+  await expect(map).toHaveAttribute('data-map-period', '2010');
+  await expect(page).toHaveURL(/geo=26030/);
 });

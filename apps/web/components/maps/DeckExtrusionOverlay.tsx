@@ -5,9 +5,10 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { ColumnLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import { useEffect, useMemo, useRef } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import type { IControl } from 'maplibre-gl';
 import type { AtlasViewMode } from '@/lib/useAtlasParams';
-import { heightScale, rgbaForValue } from '@/lib/scales';
+import { HEIGHT_TRANSITION_MS, heightScale, rgbaForValue } from '@/lib/scales';
 import { useResolvedTheme } from '@/lib/useResolvedTheme';
 import { PALETTE } from '@/lib/theme-colors';
 
@@ -94,6 +95,7 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
   } = props;
 
   const theme = useResolvedTheme();
+  const reduceMotion = useReducedMotion();
   const highlightRgb = useMemo(() => hexToRgba(PALETTE.periwinkle, 120), []);
 
   const maxHeight = useMemo(() => {
@@ -141,7 +143,7 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
           return rgbaForValue(d.colorValue, breaks, paletteKey, 255, theme);
         },
         getElevation: (d) => heightScale(d.heightValue, maxHeight),
-        transitions: { getElevation: 600, getFillColor: 400 },
+        transitions: reduceMotion ? undefined : { getElevation: HEIGHT_TRANSITION_MS, getFillColor: 400 },
         updateTriggers: {
           getElevation: [maxHeight, heightByCode],
           getFillColor: [breaks, paletteKey, colorByCode, theme, selectedCode, hoverCode],
@@ -160,6 +162,7 @@ export function DeckExtrusionOverlay(props: DeckOverlayProps) {
     onSelect,
     onHover,
     theme,
+    reduceMotion,
     selectedCode,
     hoverCode,
     highlightRgb,

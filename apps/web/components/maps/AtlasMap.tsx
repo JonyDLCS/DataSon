@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import MapGL, {
   AttributionControl, Layer, Source, type MapLayerMouseEvent, type MapRef,
 } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ChoroplethSeriesResponse } from '@/lib/api';
-import { colorForValueScaled, heightScale } from '@/lib/scales';
+import { colorForValueScaled, HEIGHT_TRANSITION_MS, heightScale } from '@/lib/scales';
 import type { AtlasViewMode } from '@/lib/useAtlasParams';
 import { DeckExtrusionOverlay } from '@/components/maps/DeckExtrusionOverlay';
 import { numericValuesForPeriod, valuesForPeriod } from '@/lib/atlas-data';
@@ -17,6 +18,7 @@ const BASE_STYLE_LIGHT = 'https://basemaps.cartocdn.com/gl/positron-gl-style/sty
 const BASE_STYLE_DARK = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 
 const INITIAL_VIEW = { longitude: -110.7, latitude: 29.3, zoom: 5.8, pitch: 0, bearing: 0 };
+const MUNICIPALITIES_SOURCE = 'municipalities';
 
 export type HoverInfo = {
   code: string;
@@ -59,7 +61,10 @@ export function AtlasMap({
   resetRef,
 }: Props) {
   const theme = useResolvedTheme();
+  const reduceMotion = useReducedMotion();
   const mapRef = useRef<MapRef>(null);
+  const renderedHeights = useRef(new Map<string, number>());
+  const paintedSource = useRef<unknown>(null);
   const [styleLoaded, setStyleLoaded] = useState(false);
   const [localHover, setLocalHover] = useState<string | null>(null);
   const activeHover = hoverCode ?? localHover;
@@ -89,19 +94,55 @@ export function AtlasMap({
   const breaks = useMemo(() => series?.class_breaks ?? [0], [series?.class_breaks]);
   const paletteKey = series?.indicator.palette_key ?? 'population_density';
 
-  const extrusionHeight = useMemo(() => {
+  const extrusionHeights = useMemo(() => {
     let max = 0;
     heightValuesByCode.forEach((value) => {
       if (value != null && value > max) max = value;
     });
-    const expr: unknown[] = ['match', ['get', 'code']];
-    heightValuesByCode.forEach((value, code) => {
-      expr.push(code, heightScale(value, max));
-    });
-    if (expr.length === 2) return 0;
-    expr.push(0);
-    return expr;
+    return new Map(
+      Array.from(heightValuesByCode, ([code, value]) => [code, Math.max(0, heightScale(value, max))])
+    );
   }, [heightValuesByCode]);
+
+  const paintHeights = useCallback((force = false) => {
+    const map = mapRef.current?.getMap();
+    const source = map?.getSource(MUNICIPALITIES_SOURCE);
+    if (!map || !source || (!force && source === paintedSource.current)) return;
+    paintedSource.current = source;
+    renderedHeights.current.forEach((height, id) => {
+      map.setFeatureState({ source: MUNICIPALITIES_SOURCE, id }, { height });
+    });
+  }, []);
+
+  useEffect(() => {
+    const previous = renderedHeights.current;
+    const codes = new Set([...previous.keys(), ...extrusionHeights.keys()]);
+    const changes = Array.from(codes).flatMap((code) => {
+      const from = previous.get(code) ?? 0;
+      const to = extrusionHeights.get(code) ?? 0;
+      return from === to ? [] : [{ code, from, to }];
+    });
+
+    if (!changes.length) return;
+    if (reduceMotion || viewMode !== 'extruded') {
+      changes.forEach(({ code, to }) => previous.set(code, to));
+      paintHeights(true);
+      return;
+    }
+
+    // MapLibre skips paint transitions for data-driven properties.
+    const start = performance.now();
+    let frame: number;
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - start) / HEIGHT_TRANSITION_MS);
+      const eased = progress * progress * (3 - 2 * progress);
+      changes.forEach(({ code, from, to }) => previous.set(code, from + (to - from) * eased));
+      paintHeights(true);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [extrusionHeights, paintHeights, reduceMotion, viewMode]);
 
   const paintColor = useMemo(() => {
     const entries = [...valueByCode.entries()];
@@ -258,13 +299,16 @@ export function AtlasMap({
         onClick={onClick}
         onMouseMove={handleHover}
         onLoad={onMapLoad}
+        onSourceData={(event) => {
+          if (event.sourceId === MUNICIPALITIES_SOURCE) paintHeights();
+        }}
         maxPitch={75}
         touchZoomRotate
       >
         <AttributionControl position="bottom-right" compact={false} customAttribution="" />
         <Source
           key={boundariesKey}
-          id="municipalities"
+          id={MUNICIPALITIES_SOURCE}
           type="geojson"
           data={boundaries}
           promoteId="code"
@@ -284,7 +328,7 @@ export function AtlasMap({
             layout={{ visibility: showData && viewMode === 'extruded' ? 'visible' : 'none' }}
             paint={{
               'fill-extrusion-color': extrusionColor as never,
-              'fill-extrusion-height': extrusionHeight as never,
+              'fill-extrusion-height': ['number', ['feature-state', 'height'], 0],
               'fill-extrusion-base': 0,
               'fill-extrusion-opacity': 1,
             }}

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { RotateCcw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import type { ChoroplethSeriesResponse } from '@/lib/api';
 import { AppShell } from '@/components/layout/AppShell';
 import { IndicatorPicker } from '@/components/controls/IndicatorPicker';
 import { TimeSlider } from '@/components/controls/TimeSlider';
@@ -34,6 +35,12 @@ const AtlasMap = dynamic(() => import('@/components/maps/AtlasMap').then((m) => 
 
 const EMPTY_BOUNDARIES: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
+type MapFrame = {
+  series: ChoroplethSeriesResponse;
+  heightSeries: ChoroplethSeriesResponse;
+  period: string;
+};
+
 export function AtlasExplorer() {
   const { params, setParams } = useAtlasParams();
   const { indicator, period, geo, mode, heightIndicator } = params;
@@ -42,6 +49,7 @@ export function AtlasExplorer() {
   const [hoverCode, setHoverCode] = useState<string | null>(null);
   const [flyToCode, setFlyToCode] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [lastMapFrame, setLastMapFrame] = useState<MapFrame | null>(null);
   const resetRef = useRef<(() => void) | null>(null);
 
   const boundariesQuery = useQuery({
@@ -63,9 +71,19 @@ export function AtlasExplorer() {
     enabled: separateHeight,
   });
   const heightSeries = separateHeight ? heightQuery.data : series;
-  const viewMode = series?.periods.includes(period) && heightSeries?.periods.includes(period)
-    ? mode
-    : 'flat';
+  const readyMapFrame = useMemo(
+    () => series?.periods.includes(period) && heightSeries?.periods.includes(period)
+      ? { series, heightSeries, period }
+      : null,
+    [series, heightSeries, period]
+  );
+  useEffect(() => {
+    if (readyMapFrame) setLastMapFrame(readyMapFrame);
+  }, [readyMapFrame]);
+
+  const mapLoading = seriesQuery.isFetching || (separateHeight && heightQuery.isFetching);
+  const mapFrame = readyMapFrame ?? (mapLoading ? lastMapFrame : null);
+  const viewMode = mapFrame ? mode : 'flat';
 
   const municipalities = useMemo(
     () => boundaries?.features.map(({ properties: { code, name } }) => ({ code, name })) ?? [],
@@ -150,9 +168,9 @@ export function AtlasExplorer() {
         <div className="absolute inset-0">
           <AtlasMap
             boundaries={boundaries ?? EMPTY_BOUNDARIES}
-            series={series ?? null}
-            heightSeries={heightSeries ?? null}
-            period={period}
+            series={mapFrame?.series ?? series ?? null}
+            heightSeries={mapFrame?.heightSeries ?? heightSeries ?? null}
+            period={mapFrame?.period ?? period}
             viewMode={viewMode}
             selectedCode={geo}
             hoverCode={hoverCode}
@@ -197,7 +215,7 @@ export function AtlasExplorer() {
                   const p = ind?.available_periods.includes(period)
                     ? period
                     : ind?.available_periods[ind.available_periods.length - 1] ?? period;
-                  setParams({ indicator: code, period: p });
+                  setParams({ indicator: code, period: p, heightIndicator: null });
                 }}
               />
               <TimeSlider
