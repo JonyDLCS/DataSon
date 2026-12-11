@@ -48,10 +48,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-panel/80 px-4 backdrop-blur-xl">
         <Link href="/atlas" className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-foreground">
           <Image
-            src="/logo.png"
+            src="/logo.svg"
             alt=""
-            width={180}
-            height={150}
+            width={571}
+            height={414}
             className="h-7 w-auto dark:invert"
             priority
           />
