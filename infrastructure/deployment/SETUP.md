@@ -57,4 +57,6 @@ Use a single database release path. When Render handles pre-deploy, leave `DATAS
 
 The release command runs Alembic and replaces demo municipal geometries with the bundled GeoJSON in PostGIS. The atlas loads the outlines from Vercel at `/geography/sonora-municipalities-2024-v1.geojson` and reads indicator values through the Render API. After deployment, open `/atlas` on Vercel and check both the outlines and the indicator legend.
 
+Importing real boundaries also recalculates existing derived population densities for that edition. To repair density in a database that already has real boundaries, run `uv run atlas-data run boundaries --source-path database/seeds/sonora_municipios.geojson` against that database. The command uses existing population counts and preserves them.
+
 When the source boundaries change, bump the versioned filename in `scripts/build_atlas_boundaries.py`, the frontend loader, the Next.js cache rule, and the CI asset check. Run `uv run python scripts/build_atlas_boundaries.py` and include the new file in the release. Browsers can cache each version for a year.

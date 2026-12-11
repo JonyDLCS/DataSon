@@ -269,7 +269,35 @@ def run(
         )
         report.rows_valid += 1
 
-    session.commit()
+    session.flush()
+    if raw_path is not None:
+        result = session.execute(
+            text(
+                """
+                UPDATE observations AS density
+                SET value = round(total.value / gv.area_km2, 6)
+                FROM observations AS total
+                JOIN indicators AS ti ON ti.id = total.indicator_id
+                JOIN geography_versions AS gv ON gv.geography_id = total.geography_id
+                JOIN geographies AS g ON g.id = total.geography_id
+                JOIN dataset_versions AS dv ON dv.id = total.version_id
+                JOIN indicators AS di ON di.code = 'population_density'
+                WHERE ti.code = 'population_total'
+                  AND gv.edition = :edition AND dv.geography_edition = gv.edition
+                  AND g.geography_type = 'municipality' AND g.code LIKE '26%'
+                  AND gv.area_km2 > 0 AND total.value IS NOT NULL
+                  AND density.indicator_id = di.id AND density.status = 'derived'
+                  AND density.geography_id = total.geography_id
+                  AND density.version_id = total.version_id
+                  AND density.period_start = total.period_start
+                  AND density.period_end = total.period_end
+                  AND density.dimensions_key = total.dimensions_key
+                  AND density.value IS DISTINCT FROM round(total.value / nullif(gv.area_km2, 0), 6)
+                """
+            ),
+            {"edition": edition},
+        )
+        typer.echo(f"Population density observations recalculated: {result.rowcount}")
     refresh_current_observations(session)
     complete_pipeline_run(
         session,
